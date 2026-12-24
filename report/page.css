@@ -69,3 +69,5 @@ details{margin-top:28px}summary{cursor:pointer;color:var(--ink2);font-size:.875r
 td code{overflow-wrap:normal;white-space:nowrap}
 .date{white-space:nowrap}
 #ips th,#ips td{padding:6px 7px}
+.scale .empty{width:14px;height:10px;border-radius:3px;background:#2b3b45;border:1px solid #7b8a93}
+td code.raw{background:none;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}

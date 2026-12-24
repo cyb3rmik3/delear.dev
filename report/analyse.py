@@ -6,6 +6,8 @@ import ipaddress
 import json
 import re
 
+from clean import same_command
+
 INTRUSION, PROXY, CHECK, OTHER = range(4)
 GROUPS = ["Intrusion activity", "Proxy attempts", "Quick checks", "Other"]
 
@@ -108,18 +110,14 @@ class Result:
         self.sessions = {}
         self.accepted = self.rejected = 0
         self.usernames = collections.defaultdict(lambda: [0, set()])
-        self.passwords, self.commands, self.ips = set(), collections.Counter(), set()
-        self.command_ips = collections.defaultdict(set)
+        self.passwords = collections.defaultdict(lambda: [0, set()])
+        self.commands = collections.defaultdict(lambda: [0, set()])
+        self.targets = collections.defaultdict(lambda: [0, set()])
+        self.ips = set()
         self.ports = collections.defaultdict(lambda: [0, set()])
         self.banners, self.hassh = collections.Counter(), collections.Counter()
         self.files = collections.defaultdict(lambda: [0, set(), set()])
         self.never_publish = []
-
-
-def own_words():
-    """Text on the page that this file wrote, whatever is in the logs."""
-    return " ".join([*(part for b in BEHAVIOURS.values() for part in b if isinstance(part, str)),
-                     *SERVICES.values(), *KNOWN_FILES.values()])
 
 
 def scalar(value):
@@ -178,12 +176,14 @@ def add(r, e, stamp):
         count[0] += 1
         count[1].add(s.ip)
         if password:
-            r.passwords.add(password)
+            r.passwords[password][0] += 1
+            r.passwords[password][1].add(s.ip)
     elif kind == "cowrie.command.input":
         text = scalar(e.get("input"))
         s.commands += 1
-        r.commands[text] += 1
-        r.command_ips[text].add(s.ip)
+        command = r.commands[same_command(text)]
+        command[0] += 1
+        command[1].add(s.ip)
         if QUICK_CHECK.fullmatch(text):
             s.plain += 1
         s.tags.update(tag for tag, rule in RULES if rule.search(text))
@@ -192,6 +192,9 @@ def add(r, e, stamp):
         port = r.ports[e.get("dst_port")]
         port[0] += 1
         port[1].add(s.ip)
+        target = r.targets[scalar(e.get("dst_ip")), e.get("dst_port")]
+        target[0] += 1
+        target[1].add(s.ip)
     elif kind == "cowrie.client.version":
         r.banners[scalar(e.get("version"))] += 1
     elif kind == "cowrie.client.kex":

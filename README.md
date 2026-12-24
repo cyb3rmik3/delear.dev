@@ -10,7 +10,8 @@ GitHub Pages            docs/     the finished page, and nothing else
 ```
 
 This repository is public. Logs never belong here, and neither do real addresses, passwords or
-commands from them, including in tests, commits and pull requests. The tests use invented logs.
+commands from them, including in tests, commits and pull requests. The one exception is the finished
+page in `docs/`, which has passed the safety check. The tests use invented logs.
 
 - **On the VPS:** `bash install.sh <commit>` installs a systemd timer. It uses a deploy key that can
   only write to the private log repository, so a compromised VPS cannot change this site or its code.

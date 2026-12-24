@@ -18,8 +18,8 @@
 <h2>Where the connections come from</h2>
 <p class="note">{{map_note}} This is where each address is registered, not where the attacker sits: rented servers, VPNs, Tor exits and compromised machines all skew it.</p>
 <div class="map">
-<div class="stage"><canvas id="map" role="img" aria-label="World heatmap of where connections come from. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
-<div class="ctl"><label>Show <select id="measure"><option value="3" selected>Sessions</option><option value="4">Addresses</option></select></label><span class="scale"><span>1</span><canvas id="ramp" width="160" height="10" aria-hidden="true"></canvas><span id="most"></span></span><span>Each colour step is a multiple, not an equal amount.</span></div>
+<div class="stage"><canvas id="map" role="img" aria-label="World map with each country coloured by how many connections come from it. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
+<div class="ctl"><label>Colour by <select id="measure"><option value="0" selected>Sessions</option><option value="1">Addresses</option></select></label><span class="scale"><i class="empty"></i>None <span>1</span><canvas id="ramp" width="160" height="10" aria-hidden="true"></canvas><span id="most"></span></span><span>Each colour step is a multiple, not an equal amount. Circles are countries too small to draw.</span></div>
 </div>
 <details><summary>Show countries as a table</summary>{{countries}}</details>
 <h2>Sessions per day</h2>
@@ -29,12 +29,19 @@
 <details><summary>Show as table</summary>{{chart_table}}</details>
 </div>
 <h2>What they did</h2>
-<p class="note">Grouped by behaviour. One address can appear in more than one group, and a shared behaviour does not prove a shared operator. Raw commands are not published.</p>
+<p class="note">Grouped by behaviour. One address can appear in more than one group, and a shared behaviour does not prove a shared operator.</p>
 <div class="grid">{{cards}}</div>
-<h2>Logins and proxy targets</h2>
-<p class="note">The honeypot accepts weak passwords on purpose: {{logins}} Passwords are not published, because some may be real ones reused from breaches.</p>
+<h2>What they typed</h2>
+<p class="note">{{command_shown}} different commands. Names that a script makes up for each run are shown as &lt;random&gt;, and long commands are cut off. This text was written by attackers: do not run it. Web links are changed to hxxp so that they do not work.</p>
+<div class="panel tall">{{commands}}</div>
+<h2>Logins</h2>
+<p class="note">The honeypot accepts weak passwords on purpose: {{logins}} These show what attackers try, not real breaches. Only passwords tried from at least two addresses are listed.</p>
 <div class="grid"><div class="panel"><h3>Most tried usernames</h3>{{usernames}}</div>
-<div class="panel"><h3>Services requested through the proxy</h3>{{ports}}</div></div>
+<div class="panel"><h3>Most tried passwords</h3>{{passwords}}</div></div>
+<details><summary>Show the top {{password_shown}} passwords</summary><div class="panel tall">{{password_table}}</div></details>
+<h2>Forwarding destinations</h2>
+<p class="note">Where attackers asked the honeypot to send traffic ({{target_shown}} destinations). The honeypot did not pass anything on. These are other people's services being targeted or used for testing. They are not malicious, so do not block them because of this page.</p>
+<div class="grid"><div class="panel"><h3>Services</h3>{{ports}}</div><div class="panel tall"><h3>Destinations</h3>{{targets}}</div></div>
 <h2>Client fingerprints</h2>
 <div class="grid"><div class="panel"><h3>SSH client banners</h3>{{banners}}</div><div class="panel"><h3>HASSH fingerprints</h3>{{hassh}}</div></div>
 <h2>Files left behind ({{file_count}})</h2>
@@ -47,14 +54,14 @@
 <ul>
 <li>This is a private research project. The honeypot records connections made to it: source address, time, login attempts and commands. The purpose is to study and share how attacks on exposed servers work.</li>
 <li>Logs are deleted after 30 days, although GitHub can keep deleted data in its own systems for longer. They are stored on the honeypot server and in a private GitHub repository. The contents of forwarded traffic are removed before the logs leave the server.</li>
-<li>{{masking}} Passwords, raw commands and forwarding destinations are never published.</li>
+<li>{{masking}} Commands, common passwords and forwarding destinations are published as they were received, except that e-mail addresses are removed.</li>
 <li>To ask about your data, or to have an address removed: {{contact}}.</li>
 </ul>
 <h2>Method and limits</h2>
 <ul>
 <li>Source: Cowrie JSON events, counted by a script. A session is grouped by the most serious thing it did.</li>
 <li>Cowrie imitates a shell, so follow-on behaviour may differ on a real host.</li>
-<li>Locations are approximate and rounded to whole degrees. <a href="https://db-ip.com" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a>{{geo}}. Map outlines: Natural Earth.</li>
+<li>Locations are approximate. <a href="https://db-ip.com" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a>{{geo}}. Map outlines: Natural Earth.</li>
 <li>Background: <a href="https://securelist.com/outlaw-botnet/116444/" rel="noopener noreferrer" target="_blank">Kaspersky Securelist on Outlaw</a> and <a href="https://isc.sans.edu/diary/32986" rel="noopener noreferrer" target="_blank">SANS ISC on the mdrfckr key</a>.</li>
 </ul>
 </main>

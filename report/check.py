@@ -1,22 +1,12 @@
-"""Refuse a page that contains anything that must stay private.
-
-The page is compared with an empty page made from the same template. Words of
-the template itself are fine; anything else must not match a password, a
-command, the VPS address or a full source address found in the logs.
-"""
-import ipaddress
+"""Refuse a page that gives away the honeypot, shows hidden addresses or carries foreign code."""
 import json
-import re
 from html.parser import HTMLParser
 
-IPV4 = re.compile(r"(?<![\d.])(?:\d{1,3}\.){3}\d{1,3}(?![\d.])")
-WORD = re.compile(r"\S+")
-EDGE = "\"'`.,:;()[]{}<>"
-MIN_PASSWORD, MIN_COMMAND = 6, 12
+from clean import has_source, server_pattern
 
 
 class Text(HTMLParser):
-    """Everything a reader can see or find in the source, except code and styles."""
+    """Everything a reader can see or find in the source, with code kept apart."""
 
     def __init__(self):
         super().__init__()
@@ -26,7 +16,11 @@ class Text(HTMLParser):
         attrs = dict(attrs)
         if tag in ("script", "style"):
             self.kind = "json" if attrs.get("type") == "application/json" else "code"
-        self.parts += [value for name, value in attrs.items() if value and name not in ("style", "class")]
+        for name, value in attrs.items():
+            if name.startswith("on"):
+                self.code.append(f"{name}={value}")
+            elif value and name not in ("style", "class"):
+                self.parts.append(value)
 
     def handle_endtag(self, tag):
         self.kind = None
@@ -58,57 +52,17 @@ def parse(html):
     text = Text()
     text.feed(html)
     text.close()
-    return " ".join(" ".join(text.parts).split()), text.code
+    return text
 
 
-def words(text):
-    return {w for raw in WORD.findall(text) for w in (raw, raw.strip(EDGE))}
-
-
-def problems(html, empty_html, r, mask_ips, shown_usernames, own_text=""):
-    """Return what is wrong, without repeating the private value itself.
-
-    own_text is text the builder itself can add, which an empty page does not show.
-    """
-    text, code = parse(html)
-    base, base_code = parse(empty_html)
-    found = []
-    if code != base_code:
+def problems(html, empty_html, r, mask_ips):
+    """Return what is wrong, without repeating the private value itself."""
+    page, found = parse(html), []
+    if page.code != parse(empty_html).code:
         found.append("the page contains code that is not in the template")
-
-    fresh = words(text) - words(base) - words(own_text)
-    fresh = {w for w in fresh if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", w)} - set(shown_usernames)
-
-    for secret in r.never_publish:
-        try:
-            ipaddress.ip_address(secret)
-            hit = secret in html
-        except ValueError:
-            hit = secret in fresh
-        if hit:
-            found.append("the page contains the address or name of the honeypot server")
-
-    if any(len(p) >= MIN_PASSWORD and (p in fresh or (" " in p and " ".join(p.split()) in text and p not in base))
-           for p in r.passwords):
-        found.append("the page contains a password from the logs")
-
-    for command in r.commands:
-        for line in {command, *command.splitlines()}:
-            line = " ".join(line.split())
-            if len(line) >= MIN_COMMAND and line in text and line not in base:
-                found.append("the page contains a raw command from the logs")
-                break
-        else:
-            continue
-        break
-
-    allowed = set() if mask_ips else r.ips
-    for candidate in set(IPV4.findall(html)) | {w for w in fresh if w.count(":") >= 2}:
-        try:
-            ipaddress.ip_address(candidate)
-        except ValueError:
-            continue
-        if candidate not in allowed:
-            found.append("the page contains a full IP address that is not allowed there")
-            break
+    server = server_pattern(r.never_publish)
+    if any(value in html for value in r.never_publish) or (server and any(map(server.search, page.parts))):
+        found.append("the page contains the address or name of the honeypot server")
+    if mask_ips and any(has_source(part, r.ips) for part in page.parts):
+        found.append("the page contains a full source address")
     return found
