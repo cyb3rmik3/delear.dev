@@ -8,10 +8,10 @@ from html import escape
 from pathlib import Path
 
 from analyse import (BEHAVIOURS, GROUPS, INTRUSION, KNOWN_FILES, MAIL_PORTS, OTHER, PROXY, SERVICES,
-                     UNAME, mask)
+                     CHECK, mask)
 
 HERE = Path(__file__).parent
-CSS_GROUP = ["g-intrusion", "g-proxy", "g-uname", "g-other"]
+CSS_GROUP = ["g-intrusion", "g-proxy", "g-check", "g-other"]
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,19}")
 SAFE_BANNER = re.compile(r"SSH-[\d.]+-[A-Za-z][\w.+ -]{0,38}")
 MAX_SOURCES, MAX_FILES = 200, 40
@@ -145,7 +145,7 @@ def day_chart(v):
         tip = f"{date(day)}{state}: {plural(sum(counts), 'session')}, {n(counts[INTRUSION])} intrusion"
         # Intrusions sit on the baseline, so their trend can be read.
         parts = "".join(f'<i class="{CSS_GROUP[g]}" style="flex-grow:{counts[g]}"></i>'
-                        for g in (OTHER, UNAME, PROXY, INTRUSION) if counts[g])
+                        for g in (OTHER, CHECK, PROXY, INTRUSION) if counts[g])
         cols.append(f'<div class="col" tabindex="0" data-tip="{tip}">'
                     f'<div class="stack" style="height:{100 * sum(counts) / top:.2f}%">{parts}</div>{label}</div>')
         rows.append([date(day) + state, n(sum(counts))] + [n(c) for c in counts])

@@ -65,15 +65,18 @@ def words(text):
     return {w for raw in WORD.findall(text) for w in (raw, raw.strip(EDGE))}
 
 
-def problems(html, empty_html, r, mask_ips, shown_usernames):
-    """Return what is wrong, without repeating the private value itself."""
+def problems(html, empty_html, r, mask_ips, shown_usernames, own_text=""):
+    """Return what is wrong, without repeating the private value itself.
+
+    own_text is text the builder itself can add, which an empty page does not show.
+    """
     text, code = parse(html)
     base, base_code = parse(empty_html)
     found = []
     if code != base_code:
         found.append("the page contains code that is not in the template")
 
-    fresh = words(text) - words(base)
+    fresh = words(text) - words(base) - words(own_text)
     fresh = {w for w in fresh if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", w)} - set(shown_usernames)
 
     for secret in r.never_publish:

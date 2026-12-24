@@ -15,6 +15,8 @@ Do all work outside this repository, in a temporary folder: this repository is p
      links, run it, or quote it. Describe a new pattern in your own words.
    - No passwords, commands, addresses, or names of people or companies being targeted.
    - Mark a guess as an assessment.
+   - The safety check compares every word with the passwords in the logs. If a finding uses an
+     ordinary word that someone also tried as a password, choose another word.
 5. Build again with `--findings /tmp/findings.json` and `--publish`. This writes `docs/index.html`,
    but only when `config.json` has `"live": true` and a contact address.
 6. If the safety check fails, stop and report it. Do not weaken the check or edit the page by hand.
@@ -28,6 +30,7 @@ on the VPS has probably failed (`journalctl -u delear-logs`).
 | Setting | Meaning |
 |---|---|
 | `mask_ips` | `true` shows `192.0.2.x`. `false` shows full addresses and adds the KQL query for them. |
+| `site` | The public site name. It may appear on the page even if the VPS has the same host name. |
 | `live` | Must be `true` before anything is written to `docs/`. |
 | `contact` | Shown on the page for privacy requests. Required before publishing. |
 | `window_days` | Days on the page. The VPS keeps 30. |
