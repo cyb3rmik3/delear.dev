@@ -16,6 +16,7 @@ import gzip
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tarfile
@@ -163,13 +164,30 @@ def git(repo, *args):
                           capture_output=True, text=True).stdout.strip()
 
 
-def push(cfg, repo):
+def init(cfg, repo, object_format="sha256"):
+    repo.mkdir(parents=True, exist_ok=True)
+    git(repo, "init", "--quiet", "-b", "main", f"--object-format={object_format}")
+    git(repo, "remote", "add", "origin", cfg["repo"])
+
+
+def push(cfg, repo, retry=False):
     git(repo, "add", "-A")
     tree = git(repo, "write-tree")
     commit = git(repo, "-c", "user.name=delear-vps", "-c", "user.email=vps@delear.invalid",
                  "commit-tree", tree, "-m", "Cowrie logs, last 30 days")
     git(repo, "update-ref", "refs/heads/main", commit)
-    git(repo, "push", "--force", "--quiet", cfg["repo"], "main:main")
+    try:
+        git(repo, "push", "--force", "--quiet", cfg["repo"], "main:main")
+    except subprocess.CalledProcessError as err:
+        # GitHub repositories can use SHA-1 or SHA-256 ids, and both sides must match.
+        # The local history is only a copy of the files, so start it again in the other format.
+        if retry or "hash algorithm" not in err.stderr:
+            raise
+        other = {"sha1": "sha256", "sha256": "sha1"}[git(repo, "rev-parse", "--show-object-format")]
+        say(f"The remote uses {other} ids. Starting the local repository again to match.")
+        shutil.rmtree(repo / ".git")
+        init(cfg, repo, other)
+        return push(cfg, repo, retry=True)
     # Only a push that worked may move this marker: git uses it to send new days only.
     git(repo, "update-ref", "refs/remotes/origin/main", commit)
     git(repo, "reflog", "expire", "--expire=now", "--all")
@@ -189,9 +207,7 @@ def main():
         cfg.update(json.loads(Path(args.config).read_text()))
     repo = Path(args.repo_dir)
     if not (repo / ".git").exists():
-        repo.mkdir(parents=True, exist_ok=True)
-        git(repo, "init", "--quiet", "-b", "main")
-        git(repo, "remote", "add", "origin", cfg["repo"])
+        init(cfg, repo)
 
     subprocess.run(["docker", "inspect", "--format", "{{.Id}}", cfg["container"]],
                    check=True, stdout=subprocess.DEVNULL)

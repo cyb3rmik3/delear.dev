@@ -2,6 +2,7 @@
 import gzip
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -115,3 +116,16 @@ def test_pruning_is_opt_in(vps, tmp_path):
     config.write_text(json.dumps({**json.loads(config.read_text()), "prune_cowrie": True}))
     run("2026-01-06")
     assert sorted(p.name for p in volume.iterdir()) == ["cowrie.json", "cowrie.json.2026-01-03"]
+
+
+@pytest.mark.parametrize("local, remote", [("sha1", "sha256"), ("sha256", "sha1")])
+def test_object_format_follows_the_remote(vps, tmp_path, local, remote):
+    logs, run, remote_git = vps
+    (logs / "cowrie.json.2026-01-02").write_text(event("2026-01-02T10:00:00Z"))
+    subprocess.run(["git", "init", "-q", "-b", "main", f"--object-format={local}", tmp_path / "work"], check=True)
+    shutil.rmtree(tmp_path / "remote.git")
+    subprocess.run(["git", "init", "-q", "--bare", "-b", "main", f"--object-format={remote}",
+                    tmp_path / "remote.git"], check=True)
+    run("2026-01-03")
+    assert b"cowrie-2026-01-02.json.gz" in remote_git("ls-tree", "--name-only", "main")
+    run("2026-01-03")
