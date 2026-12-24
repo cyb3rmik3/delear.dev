@@ -1,4 +1,5 @@
 """The transfer script, run against a stand-in for `docker` and a local git remote."""
+import datetime as dt
 import gzip
 import json
 import os
@@ -110,12 +111,19 @@ def test_pruning_is_opt_in(vps, tmp_path):
     names = ["cowrie.json", "cowrie.json.2026-01-02", "cowrie.json.2026-01-03", "cowrie.log.2026-01-01"]
     for name in names:
         (volume / name).write_text("x")
+    tty = logs / "var" / "lib" / "cowrie" / "tty"
+    tty.mkdir(parents=True)
+    for name, day in (("old", "2026-01-02"), ("new", "2026-01-03")):
+        (tty / name).write_text("x")
+        stamp = dt.datetime.fromisoformat(day + "T12:00:00+00:00").timestamp()
+        os.utime(tty / name, (stamp, stamp))
     run("2026-01-06")
-    assert sorted(p.name for p in volume.iterdir()) == names
+    assert sorted(p.name for p in volume.iterdir()) == names and len(list(tty.iterdir())) == 2
     config = tmp_path / "config.json"
     config.write_text(json.dumps({**json.loads(config.read_text()), "prune_cowrie": True}))
-    run("2026-01-06")
+    assert "Deleted 3 Cowrie files from before 2026-01-03" in run("2026-01-06").stdout
     assert sorted(p.name for p in volume.iterdir()) == ["cowrie.json", "cowrie.json.2026-01-03"]
+    assert [p.name for p in tty.iterdir()] == ["new"]
 
 
 @pytest.mark.parametrize("local, remote", [("sha1", "sha256"), ("sha256", "sha1")])

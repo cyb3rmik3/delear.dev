@@ -20,7 +20,7 @@ Do all work outside this repository, in a temporary folder: this repository is p
 5. Build again with `--findings /tmp/findings.json` and `--publish`. This writes `docs/index.html`,
    but only when `config.json` has `"live": true` and a contact address.
 6. If the safety check fails, stop and report it. Do not weaken the check or edit the page by hand.
-7. Commit only `docs/index.html`.
+7. Commit only `docs/index.html`, on a branch, and open a pull request. The page goes live when it is merged.
 
 If the last day is missing, still build: the page shows the gap. Report it, because the transfer
 on the VPS has probably failed (`journalctl -u delear-logs`).

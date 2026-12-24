@@ -2,6 +2,6 @@
   "site": "delear.dev",
   "window_days": 30,
   "mask_ips": true,
-  "live": false,
-  "contact": ""
+  "live": true,
+  "contact": "michalis@michalos.net"
 }
