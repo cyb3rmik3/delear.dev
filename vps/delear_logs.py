@@ -28,7 +28,8 @@ DEFAULTS = {
     "repo": "git@github.com:cyb3rmik3/delear-logs.git",
     "keep_days": 30,
     "never_publish": [],
-    # Also delete Cowrie's own daily logs once they are older than keep_days.
+    "tty_dir": "/cowrie/cowrie-git/var/lib/cowrie/tty",
+    # Also delete Cowrie's own daily logs and session recordings after keep_days.
     "prune_cowrie": False,
 }
 DAY_FILE = re.compile(r"cowrie-(\d{4}-\d{2}-\d{2})\.json\.gz")
@@ -142,21 +143,37 @@ def own_addresses(cfg):
     return sorted(found - {"localhost", ""})
 
 
+def in_volume(mounts, path):
+    """Where a container folder is on this host, or None when it is not in a volume."""
+    for mount in mounts:
+        root = mount["Destination"].rstrip("/") + "/"
+        if (path + "/").startswith(root):
+            return Path(mount["Source"]) / path[len(root):]
+    return None
+
+
 def prune_cowrie(cfg, oldest):
-    """Delete Cowrie's rotated logs from before `oldest`, in the volume that holds them."""
+    """Delete Cowrie's own daily logs and session recordings from before `oldest` (UTC)."""
     out = subprocess.run(["docker", "inspect", "--format", "{{json .Mounts}}", cfg["container"]],
                          capture_output=True, text=True, check=True).stdout
-    for mount in json.loads(out):
-        if not cfg["log_dir"].startswith(mount["Destination"].rstrip("/") + "/"):
-            continue
-        folder = Path(mount["Source"]) / Path(cfg["log_dir"]).relative_to(mount["Destination"])
-        for path in folder.glob("cowrie.*"):
-            match = re.fullmatch(r"cowrie\.(json|log)\.(\d{4}-\d{2}-\d{2})", path.name)
-            if match and match[2] < str(oldest):
-                path.unlink()
-                say("Deleted from Cowrie:", path.name)
-        return
-    say("Cowrie's logs are not in a volume, so its old logs were not deleted.")
+    mounts = json.loads(out)
+    logs, recordings = in_volume(mounts, cfg["log_dir"]), in_volume(mounts, cfg["tty_dir"])
+    if not logs or not logs.is_dir():
+        raise RuntimeError("Cowrie's logs are not in a volume, so its old logs were not deleted.")
+    old = []
+    for path in logs.glob("cowrie.*"):
+        match = re.fullmatch(r"cowrie\.(json|log)\.(\d{4}-\d{2}-\d{2})", path.name)
+        if match and match[2] < str(oldest):
+            old.append(path)
+    if recordings and recordings.is_dir():
+        limit = dt.datetime.combine(oldest, dt.time(), dt.timezone.utc).timestamp()
+        old += [p for p in recordings.iterdir()
+                if p.is_file() and not p.is_symlink() and p.stat().st_mtime < limit]
+    if not os.access(logs, os.W_OK):
+        raise RuntimeError(f"No permission to delete old logs in {logs}.")
+    for path in old:
+        path.unlink()
+    say(f"Deleted {len(old)} Cowrie files from before {oldest}.")
 
 
 def git(repo, *args):
