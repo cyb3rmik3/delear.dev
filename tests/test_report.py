@@ -13,7 +13,7 @@ import check  # noqa: E402
 import page  # noqa: E402
 
 DAY = dt.date(2026, 1, 30)
-CONFIG = {"window_days": 30, "mask_ips": True, "live": False, "contact": ""}
+CONFIG = {"window_days": 30, "mask_ips": True, "live": False, "contact": "", "site": "delear.dev"}
 PLACES = {"192.0.2.10": ("NL", 52, 5), "192.0.2.11": ("NL", 52, 5), "198.51.100.20": ("JP", 36, 140)}
 
 
@@ -48,7 +48,8 @@ def verdict(r, findings=None, **config):
     config = {**CONFIG, **config}
     html = page.render(r, PLACES, config, findings)
     empty = page.render(analyse.Result(DAY, 30), {}, config)
-    return html, check.problems(html, empty, r, config["mask_ips"], [u for u, _ in page.shown_usernames(r)])
+    return html, check.problems(html, empty, r, config["mask_ips"], [u for u, _ in page.shown_usernames(r)],
+                                analyse.own_words())
 
 
 def test_counts(result):
@@ -103,3 +104,15 @@ def test_findings_are_escaped(result):
 def test_axis(value):
     top = page.axis_top(value)
     assert top >= value and top % 4 == 0
+
+
+def test_own_words_may_equal_a_password(result):
+    result.passwords |= {"public", "monetise"}
+    assert verdict(result)[1] == []
+    assert verdict(result, [("Finding.", "The word monetise1 is new.")])[1] == []
+    result.passwords.add("monetise1")
+    assert verdict(result, [("Finding.", "The word monetise1 is new.")])[1]
+
+
+def test_echo_is_a_quick_check():
+    assert analyse.QUICK_CHECK.fullmatch("echo word") and not analyse.QUICK_CHECK.fullmatch("echo x > file")

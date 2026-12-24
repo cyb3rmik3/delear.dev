@@ -6,8 +6,8 @@ import ipaddress
 import json
 import re
 
-INTRUSION, PROXY, UNAME, OTHER = range(4)
-GROUPS = ["Intrusion activity", "Proxy attempts", "uname checks", "Other"]
+INTRUSION, PROXY, CHECK, OTHER = range(4)
+GROUPS = ["Intrusion activity", "Proxy attempts", "Quick checks", "Other"]
 
 # key: (label, group, title, text). Everything printed about a behaviour is written here.
 BEHAVIOURS = {
@@ -33,9 +33,9 @@ BEHAVIOURS = {
     "proxy": ("Proxy attempt", PROXY, "Using the server as a proxy",
               "Asks for SSH port forwarding after login, often without opening a shell. A real server would "
               "relay this traffic under its own address. The honeypot discards it."),
-    "uname": ("uname check", UNAME, 'Mass "is it alive?" checking',
-              "Logs in, asks for the system name, and leaves. Probably builds a list of working "
-              "credentials for later use."),
+    "check": ("Quick check", CHECK, 'Mass "is it alive?" checking',
+              "Logs in, asks for the system name or echoes one word, and leaves. Probably builds a list "
+              "of working credentials for later use."),
     "command": ("Other commands", OTHER, "Other commands",
                 "Commands that match none of the groups on this page."),
     "login": ("Login only", OTHER, "Login only", "Gets in and does nothing else."),
@@ -52,7 +52,7 @@ RULES = [(key, re.compile(rule)) for key, rule in {
     "password": r"\bchpasswd\b|(^|[;&|]\s*)passwd\b",
     "profiling": r"check_[0-9a-f]{32}|\b(nproc|lscpu|lspci|nvidia-smi)\b|/proc/(cpuinfo|meminfo|loadavg|uptime)",
 }.items()]
-UNAME_ONLY = re.compile(r"\s*(/bin/(\./)?|/usr/bin/)?uname(\s+-[a-z]+)*\s*")
+QUICK_CHECK = re.compile(r"\s*(/bin/(\./)?|/usr/bin/)?(uname(\s+-[a-z]+)*|echo\s+[\w-]+)\s*")
 
 SERVICES = {22: "SSH", 25: "SMTP (mail)", 53: "DNS", 80: "HTTP", 110: "POP3 (mail)", 143: "IMAP (mail)",
             443: "HTTPS / TLS", 465: "SMTPS (mail)", 587: "Mail submission", 993: "IMAPS (mail)",
@@ -94,7 +94,7 @@ class Session:
         if tags:
             return tags
         if self.commands:
-            return {"uname"} if self.plain == self.commands else {"command"}
+            return {"check"} if self.plain == self.commands else {"command"}
         return {"login" if self.login else "none"}
 
 
@@ -114,6 +114,12 @@ class Result:
         self.banners, self.hassh = collections.Counter(), collections.Counter()
         self.files = collections.defaultdict(lambda: [0, set(), set()])
         self.never_publish = []
+
+
+def own_words():
+    """Text on the page that this file wrote, whatever is in the logs."""
+    return " ".join([*(part for b in BEHAVIOURS.values() for part in b if isinstance(part, str)),
+                     *SERVICES.values(), *(what for what, _ in KNOWN_FILES.values())])
 
 
 def scalar(value):
@@ -178,7 +184,7 @@ def add(r, e, stamp):
         s.commands += 1
         r.commands[text] += 1
         r.command_ips[text].add(s.ip)
-        if UNAME_ONLY.fullmatch(text):
+        if QUICK_CHECK.fullmatch(text):
             s.plain += 1
         s.tags.update(tag for tag, rule in RULES if rule.search(text))
     elif kind == "cowrie.direct-tcpip.request":
