@@ -1,0 +1,7 @@
+__pycache__/
+.pytest_cache/
+*.mmdb
+*.json.gz
+cowrie*.json*
+facts.json
+findings.json
