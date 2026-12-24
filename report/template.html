@@ -9,61 +9,86 @@
 <style>{{style}}</style>
 </head>
 <body>
-<main>
+<a class="skip" href="#main">Skip to the report</a>
+<nav class="toc" aria-label="Sections of this page">
+<button type="button" id="toc-button" aria-expanded="false" aria-controls="toc-list">Contents</button>
+<ul id="toc-list">
+<li><a href="#findings">Key findings</a></li>
+<li><a href="#origins">Origins</a></li>
+<li><a href="#days">Sessions per day</a></li>
+<li><a href="#behaviours">Behaviours</a></li>
+<li><a href="#commands">Commands</a></li>
+<li><a href="#passwords">Passwords</a></li>
+<li><a href="#destinations">Destinations</a></li>
+<li><a href="#fingerprints">Fingerprints</a></li>
+<li><a href="#files">Files</a></li>
+<li><a href="#networks">Networks</a></li>
+<li><a href="#privacy">Privacy</a></li>
+<li><a href="#method">Method</a></li>
+<li><a href="#setup">Setup notes</a></li>
+</ul>
+</nav>
+<main id="main">
 <h1>30 days of attacks on my SSH honeypot</h1>
 <p class="meta">Delear · Cowrie {{protocol}} honeypot · {{period}}, in UTC days. {{coverage}}</p>
 <div class="kpis">{{kpis}}</div>
-<h2>Key findings</h2>
+<h2 id="findings">Key findings</h2>
 <ul>{{findings}}</ul>
-<h2>Where the connections come from</h2>
+<h2 id="origins">Where the connections come from</h2>
 <p class="note">{{map_note}} This is where each address is registered, not where the attacker sits: rented servers, VPNs, Tor exits and compromised machines all skew it.</p>
 <div class="map">
 <div class="stage"><canvas id="map" role="img" aria-label="World map with each country coloured by how many connections come from it. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
-<div class="ctl"><label>Colour by <select id="measure"><option value="0" selected>Sessions</option><option value="1">Addresses</option></select></label><span class="scale"><i class="empty"></i>None <span>1</span><canvas id="ramp" width="160" height="10" aria-hidden="true"></canvas><span id="most"></span></span><span>Each colour step is a multiple, not an equal amount. Circles are countries too small to draw.</span></div>
+<div class="ctl"><label>Country <select id="pick"><option value="">All</option></select></label><label>Colour by <select id="measure"><option value="0" selected>Sessions</option><option value="1">Addresses</option></select></label><span class="scale"><i class="empty"></i>None <span>1</span><canvas id="ramp" width="160" height="10" aria-hidden="true"></canvas><span id="most"></span></span><span>Each colour step is a multiple, not an equal amount. Circles are countries too small to draw.</span></div>
 </div>
+<p class="note" id="picked" role="status"></p>
 <details><summary>Show countries as a table</summary>{{countries}}</details>
-<h2>Sessions per day</h2>
+<h2 id="days">Sessions per day</h2>
 <div class="panel">
-<div class="legend">{{legend}}<span><i class="none"></i>No log</span></div>
-{{chart}}
+<div class="filters"></div>
+<div class="legend"><span><i class="none"></i>No log</span></div>
+<div class="plot" id="chart" role="group" aria-label="Sessions per day. Use the arrow keys to move between days and Enter to show only that day."></div>
+<p class="note script-only">Select a day to see only that day here and under "What they did". Select it again to go back.</p>
 <details><summary>Show as table</summary>{{chart_table}}</details>
 </div>
-<h2>What they did</h2>
+<h2 id="behaviours">What they did</h2>
 <p class="note">Grouped by behaviour. One address can appear in more than one group, and a shared behaviour does not prove a shared operator.</p>
-<div class="grid">{{cards}}</div>
-<h2>What they typed</h2>
-<p class="note">{{command_shown}} different commands. Names that a script makes up for each run are shown as &lt;random&gt;, and long commands are cut off. This text was written by attackers: do not run it. Web links are changed to hxxp so that they do not work.</p>
-<div class="panel tall">{{commands}}</div>
-<h2>Logins</h2>
+<div class="filters"></div>
+<div class="grid" id="cards">{{cards}}</div>
+<h2 id="commands">What they typed</h2>
+<p class="note">{{command_shown}} different commands. Names that a script makes up for each run are shown as &lt;random&gt;, and long commands are folded. This text was written by attackers: do not run it. Web links are changed to hxxp so that they do not work.</p>
+<div class="panel">{{commands}}</div>
+<h2 id="passwords">Logins</h2>
 <p class="note">The honeypot accepts weak passwords on purpose: {{logins}} These show what attackers try, not real breaches. Only passwords tried from at least two addresses are listed.</p>
 <div class="grid"><div class="panel"><h3>Most tried usernames</h3>{{usernames}}</div>
 <div class="panel"><h3>Most tried passwords</h3>{{passwords}}</div></div>
-<details><summary>Show the top {{password_shown}} passwords</summary><div class="panel tall">{{password_table}}</div></details>
-<h2>Forwarding destinations</h2>
+<details><summary>Show the top {{password_shown}} passwords</summary><div class="panel">{{password_table}}</div></details>
+<h2 id="destinations">Forwarding destinations</h2>
 <p class="note">Where attackers asked the honeypot to send traffic ({{target_shown}} destinations). The honeypot did not pass anything on. These are other people's services being targeted or used for testing. They are not malicious, so do not block them because of this page.</p>
-<div class="grid"><div class="panel"><h3>Services</h3>{{ports}}</div><div class="panel tall"><h3>Destinations</h3>{{targets}}</div></div>
-<h2>Client fingerprints</h2>
+<div class="grid"><div class="panel"><h3>Services</h3>{{ports}}</div><div class="panel"><h3>Destinations</h3>{{targets}}</div></div>
+<h2 id="fingerprints">Client fingerprints</h2>
 <div class="grid"><div class="panel"><h3>SSH client banners</h3>{{banners}}</div><div class="panel"><h3>HASSH fingerprints</h3>{{hassh}}</div></div>
-<h2>Files left behind ({{file_count}})</h2>
+<h2 id="files">Files left behind ({{file_count}})</h2>
 <div class="panel">{{files}}</div>
-<h2>Busiest source {{source_word}}</h2>
+<h2 id="networks">Busiest source {{source_word}}</h2>
 <p class="note">{{source_shown}} {{source_note}}</p>
-<div class="tools"><input id="q" type="search" placeholder="Filter by address, country or behaviour" aria-label="Filter sources"><button id="csv">Download CSV</button></div>
-<div class="panel tall"><div class="scroll"><table id="ips"><thead><tr><th>{{source_head}}</th><th>Addresses</th><th>Country</th><th>Sessions</th><th>Logins</th><th>Commands</th><th>Forwards</th><th>Active days</th><th>Last seen</th><th>Behaviour</th></tr></thead><tbody>{{sources}}</tbody></table></div></div>
-<h2>Data and privacy</h2>
+<div class="panel">{{sources}}</div>
+<h2 id="privacy">Data and privacy</h2>
 <ul>
 <li>This is a private research project. The honeypot records connections made to it: source address, time, login attempts and commands. The purpose is to study and share how attacks on exposed servers work.</li>
 <li>Logs are deleted after 30 days, although GitHub can keep deleted data in its own systems for longer. They are stored on the honeypot server and in a private GitHub repository. The contents of forwarded traffic are removed before the logs leave the server.</li>
 <li>{{masking}} Commands, common passwords and forwarding destinations are published as they were received, except that e-mail addresses are removed.</li>
 <li>To ask about your data, or to have an address removed: {{contact}}.</li>
 </ul>
-<h2>Method and limits</h2>
+<h2 id="method">Method and limits</h2>
 <ul>
 <li>Source: Cowrie JSON events, counted by a script. A session is grouped by the most serious thing it did.</li>
 <li>Cowrie imitates a shell, so follow-on behaviour may differ on a real host.</li>
 <li>Locations are approximate. <a href="https://db-ip.com" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a>{{geo}}. Map outlines: Natural Earth.</li>
 <li>Background: <a href="https://securelist.com/outlaw-botnet/116444/" rel="noopener noreferrer" target="_blank">Kaspersky Securelist on Outlaw</a> and <a href="https://isc.sans.edu/diary/32986" rel="noopener noreferrer" target="_blank">SANS ISC on the mdrfckr key</a>.</li>
 </ul>
+<!-- AUTHOR: write the setup notes here, in report/template.html, and remove the placeholder line. -->
+<h2 id="setup">Honeypot setup notes</h2>
+<p class="placeholder">Placeholder: notes on isolation and outbound controls will be added here.</p>
 </main>
 <script type="application/json" id="data">{{data}}</script>
 <script>{{script}}</script>

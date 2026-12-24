@@ -126,10 +126,19 @@ def test_findings_are_escaped(result):
     assert "<script>x()" not in html and html.count('id="data"') == 1
 
 
-@pytest.mark.parametrize("value", [0, 1, 7, 99, 100, 101, 2012, 45321])
-def test_axis(value):
-    top = page.axis_top(value)
-    assert top >= value and top % 4 == 0
+def test_filter_data_adds_up(result):
+    v = page.View(result, PLACES, True)
+    days = page.day_data(v)
+    assert len(days) == 30 and [d[1] for d in days].count("none") == 28
+    assert sum(sum(d[2]) for d in days) == v.count
+    behaviours = page.behaviour_data(v)
+    assert {t: sum(c for c, _ in d.values()) for t, d in behaviours.items()} == {
+        t: v.tags[t][0] for t in v.tags if t not in page.HIDDEN_CARDS}
+
+
+def test_long_text_is_folded_not_cut():
+    assert page.fold("x", "short") == "x"
+    assert page.fold("<code>long</code>", "a" * 300) == '<div class="fold"><code>long</code></div>'
 
 
 def test_echo_is_a_quick_check():
