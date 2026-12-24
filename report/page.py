@@ -16,6 +16,8 @@ CSS_GROUP = ["g-intrusion", "g-proxy", "g-check", "g-other"]
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,19}")
 SAFE_BANNER = re.compile(r"SSH-[\d.]+-[A-Za-z][\w.+ -]{0,38}")
 MAX_SOURCES, MAX_FILES, MAX_RAW = 200, 40, 100
+MAX_COMMAND = 10_000
+HIDDEN_CARDS = ("login", "none", "command")
 
 
 def n(value):
@@ -117,41 +119,68 @@ def bars(items, unit):
         for name, count in items) + "</ul>"
 
 
-def table(head, rows, attrs=""):
-    return (f'<div class="scroll"><table{attrs}><thead><tr>' + "".join(f"<th>{h}</th>" for h in head)
-            + "</tr></thead><tbody>" + "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>"
-                                               for row in rows) + "</tbody></table></div>")
+def table(name, label, head, rows, numbers=(), stacked=False):
+    """A table that page.js makes searchable, sortable and downloadable.
+
+    A cell is HTML, or (HTML, value to sort by). `numbers` are the positions of numeric columns.
+    A stacked table turns into cards on small screens; the others scroll under a fixed first column.
+    """
+    role = (lambda r: f' role="{r}"') if stacked else (lambda r: "")  # display:block drops the built-in ones
+    out = [f'<div class="scroll" role="region" aria-label="{escape(label)}" tabindex="0">'
+           f'<table id="t-{name}" data-name="{name}" data-label="{escape(label)}"'
+           f'{" class=stacked" if stacked else ""}{role("table")}><thead{role("rowgroup")}><tr{role("row")}>']
+    out += [f'<th scope="col"{role("columnheader")}{" data-num" if i in numbers else ""}>{h}</th>'
+            for i, h in enumerate(head)]
+    out.append(f"</tr></thead><tbody{role('rowgroup')}>")
+    for row in rows:
+        out.append(f"<tr{role('row')}>")
+        for i, cell in enumerate(row):
+            cell, value = cell if isinstance(cell, tuple) else (cell, None)
+            out.append(f"<td{role('cell')}" + (f' data-label="{escape(head[i])}"' if stacked else "")
+                       + (f' data-sort="{escape(value)}"' if value is not None else "") + f">{cell}</td>")
+        out.append("</tr>")
+    return "".join(out) + "</tbody></table></div>"
 
 
-def axis_top(value):
-    """The next round number that splits into four whole ticks."""
-    step = 10 ** max(len(str(value)) - 2, 0)
-    return next(step * f for f in (4, 8, 12, 16, 20, 24, 32, 40, 60, 80, 100) if step * f >= value)
+def fold(html, text):
+    """Long text is folded by page.js, with a button to open it. Without scripts it is all visible."""
+    return f'<div class="fold">{html}</div>' if len(text) > 200 or text.count("\n") > 3 else html
 
 
-def day_chart(v):
-    r = v.r
-    top = axis_top(max((sum(c) for c in v.per_day.values()), default=0))
-    grid = "".join(f'<div class="tick" style="bottom:{25 * i}%"><span>{n(top * i // 4)}</span></div>'
-                   for i in range(1, 5))
-    cols, rows = [], []
-    for i, day in enumerate(r.days):
-        label = f"<span>{date(day)}</span>" if i % 5 == 4 else ""
+def day_table(v):
+    rows = []
+    for day in v.r.days:
         counts = v.per_day.get(str(day), [0, 0, 0, 0])
-        if day not in r.present:
-            cols.append(f'<div class="col gap" tabindex="0" data-tip="{date(day)}: no log">{label}</div>')
-            rows.append([date(day)] + ["no log"] * 5)
-            continue
-        state = " (partial day)" if day in r.partial else ""
-        tip = f"{date(day)}{state}: {plural(sum(counts), 'session')}, {n(counts[INTRUSION])} intrusion"
-        # Intrusions sit on the baseline, so their trend can be read.
-        parts = "".join(f'<i class="{CSS_GROUP[g]}" style="flex-grow:{counts[g]}"></i>'
-                        for g in (OTHER, CHECK, PROXY, INTRUSION) if counts[g])
-        cols.append(f'<div class="col" tabindex="0" data-tip="{tip}">'
-                    f'<div class="stack" style="height:{100 * sum(counts) / top:.2f}%">{parts}</div>{label}</div>')
-        rows.append([date(day) + state, n(sum(counts))] + [n(c) for c in counts])
-    chart = f'<div class="plot">{grid}<div class="cols">{"".join(cols)}</div></div>'
-    return chart, table(["Day (UTC)", "Sessions"] + GROUPS, rows)
+        if day not in v.r.present:
+            rows.append([(date(day), str(day))] + [("no log", "-1")] * 5)
+        else:
+            state = " (partial day)" if day in v.r.partial else ""
+            rows.append([(date(day) + state, str(day)), n(sum(counts))] + [n(c) for c in counts])
+    return table("days", "Sessions per day", ["Day (UTC)", "Sessions"] + GROUPS, rows, range(1, 6))
+
+
+def day_data(v):
+    """[day, state, sessions per group], for the chart and its filters."""
+    r = v.r
+    return [[str(d), "none" if d not in r.present else "partial" if d in r.partial else "",
+             v.per_day.get(str(d), [0, 0, 0, 0])] for d in r.days]
+
+
+def behaviour_data(v):
+    """{behaviour: {day position: [sessions, address numbers]}}.
+
+    The numbers only tell addresses apart, so that a period can be counted without repeats.
+    """
+    index = {str(d): i for i, d in enumerate(v.r.days)}
+    numbers, out = {}, {}
+    for s in v.r.sessions.values():
+        for tag in s.behaviours():
+            if tag in HIDDEN_CARDS:
+                continue
+            cell = out.setdefault(tag, {}).setdefault(index[s.start[:10]], [0, set()])
+            cell[0] += 1
+            cell[1].add(numbers.setdefault(s.ip, len(numbers)))
+    return {tag: {d: [c, sorted(ids)] for d, (c, ids) in sorted(days.items())} for tag, days in out.items()}
 
 
 def map_data(v):
@@ -190,13 +219,13 @@ def raw(text):
 
 def cards(v):
     out = []
-    ranked = sorted((t for t in v.tags if t not in ("login", "none", "command")),
+    ranked = sorted((t for t in v.tags if t not in HIDDEN_CARDS),
                     key=lambda t: (BEHAVIOURS[t][1] != INTRUSION, -v.tags[t][0]))
     for tag in ranked:
         _, group, title, text = BEHAVIOURS[tag]
         count, ips = v.tags[tag]
-        out.append(f'<article class="card {CSS_GROUP[group]}"><h3>{escape(title)}</h3>'
-                   f'<p class="meta">{plural(len(ips), "address", "addresses")} · {plural(count, "session")}</p>'
+        out.append(f'<article class="card {CSS_GROUP[group]}" data-tag="{tag}" data-group="{group}"><h3>{escape(title)}</h3>'
+                   f'<p class="meta count">{plural(len(ips), "address", "addresses")} · {plural(count, "session")}</p>'
                    f"<p>{escape(text)}</p></article>")
     return "".join(out) or '<p class="note">Nothing in this period.</p>'
 
@@ -206,7 +235,7 @@ def file_rows(r):
     for sha, (events, ips, days) in sorted(r.files.items(), key=lambda x: (-max(map(int_day, x[1][2])), -x[1][0])):
         what = KNOWN_FILES.get(sha, "Not analysed")
         rows.append([f'<a class="hash" href="https://www.virustotal.com/gui/file/{sha}" rel="noopener noreferrer" '
-                     f'target="_blank">{sha}</a>', what, n(events), n(len(ips)), f'<span class="date">{max(days)}</span>'])
+                     f'target="_blank">{sha}</a>', fold(f"<span>{escape(what)}</span>", what), n(events), n(len(ips)), f'<span class="date">{max(days)}</span>'])
     return rows[:MAX_FILES]
 
 
@@ -214,11 +243,15 @@ def int_day(day):
     return int(day.replace("-", ""))
 
 
+def country_code(code):
+    return f'<abbr data-code="{code}">{code}</abbr>' if code else "?"
+
+
 def source_rows(v):
     rows = []
     for name, s in sorted(v.sources.items(), key=lambda x: (-x[1]["sessions"], x[0]))[:MAX_SOURCES]:
         tags = "".join(f'<span class="tag">{BEHAVIOURS[t][0]}</span> ' for t, _ in s["tags"].most_common(3))
-        rows.append([f"<code>{name}</code>", n(len(s["ips"])), s["country"].most_common(1)[0][0] or "?",
+        rows.append([f"<code>{name}</code>", n(len(s["ips"])), country_code(s["country"].most_common(1)[0][0]),
                      n(s["sessions"]), n(s["logins"]), n(s["commands"]), n(s["forwards"]), n(len(s["days"])),
                      f'<span class="date">{s["last"]}</span>', tags])
     return rows
@@ -229,7 +262,7 @@ def render(r, places, config, findings=None, geo_date=""):
     v = View(r, places, mask_ips)
     clean = Cleaner(r.never_publish, r.ips if mask_ips else set(), mask)
     passwords = [(clean(p, 60), c, ips) for p, (c, ips) in shown_passwords(r)[:MAX_RAW]]
-    chart, chart_table = day_chart(v)
+    commands = [x for x in ranked(r.commands) if x[0].strip()]
     have, want = len(r.present), len(r.days)
     missing = [d for d in r.days if d not in r.present and r.present and d > min(r.present)]
     notes = []
@@ -275,44 +308,51 @@ def render(r, places, config, findings=None, geo_date=""):
         "findings": "".join(f"<li><b>{escape(t)}</b> {escape(x)}</li>" for t, x in items),
         "map_note": f"{n(located)} of {plural(len(r.ips), 'address', 'addresses')} located, "
                     f"in {plural(len(countries), 'country', 'countries')}.",
-        "countries": table(["Country", "Addresses", "Sessions"], country_rows),
-        "chart": chart, "chart_table": chart_table,
-        "legend": "".join(f'<span><i class="{CSS_GROUP[g]}"></i>{GROUPS[g]}</span>' for g in range(4)),
+        "countries": table("countries", "Countries", ["Country", "Addresses", "Sessions"], country_rows, (1, 2)),
+        "chart_table": day_table(v),
         "cards": cards(v),
         "usernames": bars([(clean(u), c) for u, c in shown_usernames(r)], "attempts"),
         "logins": f"{n(r.accepted)} logins accepted, {n(r.rejected)} rejected, with "
                   f"{plural(len(r.passwords), 'different password')}.",
         "ports": bars(ports.most_common(10), "requests"),
         "passwords": bars([(p, c) for p, c, _ in passwords[:12]], "attempts"),
-        "password_table": table(["Password", "Attempts", "Addresses"],
-                                [[raw(p), n(c), n(len(ips))] for p, c, ips in passwords]),
+        "password_table": table("passwords", "Passwords", ["Password", "Attempts", "Addresses"],
+                                [[raw(p), n(c), n(len(ips))] for p, c, ips in passwords], (1, 2)),
         "password_shown": n(len(passwords)),
-        "targets": table(["Destination", "Service", "Requests", "Addresses"],
+        "targets": table("destinations", "Forwarding destinations", ["Destination", "Service", "Requests", "Addresses"],
                          [[raw(clean(host, 100)), service(port), n(c), n(len(ips))]
-                          for (host, port), (c, ips) in ranked(r.targets)[:MAX_RAW]]),
+                          for (host, port), (c, ips) in ranked(r.targets)[:MAX_RAW]], (2, 3)),
         "target_shown": top_of(len(r.targets), "busiest"),
-        "commands": table(["Command", "Times", "Addresses"],
-                          [[raw(clean(text)), n(c), n(len(ips))]
-                           for text, (c, ips) in ranked(r.commands)[:MAX_RAW] if text.strip()]),
-        "command_shown": top_of(len(r.commands), "most typed").capitalize(),
+        "commands": table("commands", "Commands", ["Command", "Times", "Addresses"],
+                          [[fold(raw(text), text), n(c), n(len(ips))]
+                           for text, c, ips in ((clean(t, MAX_COMMAND), c, ips)
+                                                for t, (c, ips) in commands[:MAX_RAW])],
+                          (1, 2), stacked=True),
+        "command_shown": top_of(len(commands), "most typed").capitalize(),
         "banners": bars([(clean(b), c) for b, c in banners.most_common(10)], "sessions"),
-        "hassh": table(["HASSH", "Sessions"], [[f"<code>{h}</code>", n(c)] for h, c in hassh]),
-        "files": table(["SHA-256 (opens VirusTotal)", "What it is", "Events", "Addresses", "Last seen"], file_rows(r)),
+        "hassh": table("hassh", "HASSH fingerprints", ["HASSH", "Sessions"],
+                       [[f"<code>{h}</code>", n(c)] for h, c in hassh], (1,)),
+        "files": table("files", "Files left behind",
+                       ["SHA-256 (opens VirusTotal)", "What it is", "Events", "Addresses", "Last seen"],
+                       file_rows(r), (2, 3), stacked=True),
         "file_count": n(len(r.files)),
         "source_word": "networks" if mask_ips else "addresses",
-        "source_head": "Network" if mask_ips else "Address",
         "source_note": ("The last part of each address is hidden, so one row can stand for several addresses."
                         if mask_ips else "Many of these are likely compromised or rented hosts, and addresses "
                                          "change hands. Check age and context before blocking."),
         "source_shown": (f"The {MAX_SOURCES} busiest of {n(len(v.sources))}." if len(v.sources) > MAX_SOURCES
                          else f"All {n(len(v.sources))}, busiest first."),
-        "sources": "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in source_rows(v)),
+        "sources": table("networks", "Busiest sources",
+                         ["Network" if mask_ips else "Address", "Addresses", "Country", "Sessions", "Logins",
+                          "Commands", "Forwards", "Active days", "Last seen", "Behaviour"],
+                         source_rows(v), (1, 3, 4, 5, 6, 7)),
         "masking": ("Published addresses are shortened to their network."
                     if mask_ips else "Source addresses are published in full so that defenders can use them."),
         "contact": (f'<a href="mailto:{escape(config["contact"])}">{escape(config["contact"])}</a>'
                     if config["contact"] else "<b>[contact address to be added]</b>"),
         "geo": f" ({escape(geo_date)} edition)" if geo_date else "",
         "data": json.dumps({"shapes": json.loads((HERE / "countries.json").read_text()), "countries": map_data(v),
+                            "days": day_data(v), "groups": GROUPS, "behaviours": behaviour_data(v),
                             "end": str(r.last_day)}, separators=(",", ":")).replace("<", "\\u003c"),
         "script": (HERE / "page.js").read_text(),
         "style": (HERE / "page.css").read_text(),
