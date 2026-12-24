@@ -33,41 +33,18 @@ $('csv').addEventListener('click', () => {
   a.download = 'delear-sources-' + M.end + '.csv';
   a.click();
 });
-// Heatmap. Counts are spread over a few degrees, because locations are only approximate, and
-// coloured on a logarithmic scale, so that one very busy place does not hide all the others.
-const TOP = 85, SPAN = 145, STEP = .5, SPREAD = 1.5;
-const COLS = 360 / STEP, ROWS = SPAN / STEP, REACH = Math.ceil(5 * SPREAD / STEP);
-const RAMP = [[0, 15, 76, 117], [.4, 50, 130, 184], [.75, 187, 225, 250], [1, 255, 255, 255]];
+// Country map. The colour scale is logarithmic, so that one very busy country does not
+// make all the others look the same.
+const TOP = 85, SPAN = 145;
+const RAMP = [[0, 28, 88, 128], [.5, 50, 130, 184], [.8, 187, 225, 250], [1, 255, 255, 255]];
 const canvas = $('map'), g = canvas.getContext('2d'), measure = $('measure'), tip = $('tip');
-const heat = document.createElement('canvas');
-heat.width = COLS; heat.height = ROWS;
-let W = 0, H = 0;
 const at = (lat, lon) => [(lon + 180) / 360 * W, (TOP - lat) / SPAN * H];
+let W = 0, H = 0, paths = {}, dots = [];
 
 function color(t) {
   const i = Math.max(1, RAMP.findIndex(stop => t <= stop[0])), a = RAMP[i - 1], b = RAMP[i];
   const f = (t - a[0]) / (b[0] - a[0]);
-  return [1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * f));
-}
-function buildHeat() {
-  const field = new Float64Array(COLS * ROWS), key = +measure.value;
-  for (const place of M.places) {
-    const x = (place[2] + 180) / STEP, y = (TOP - place[1]) / STEP;
-    for (let j = Math.max(0, y - REACH); j <= Math.min(ROWS - 1, y + REACH); j++)
-      for (let i = x - REACH; i <= x + REACH; i++) {
-        const d = ((i - x) ** 2 + (j - y) ** 2) * STEP * STEP;
-        field[j * COLS + (i + COLS) % COLS] += place[key] * Math.exp(-d / (2 * SPREAD * SPREAD));
-      }
-  }
-  const top = field.reduce((a, b) => Math.max(a, b), 1), c = heat.getContext('2d');
-  const image = c.createImageData(COLS, ROWS);
-  field.forEach((value, i) => {
-    if (value < .3) return;
-    const t = Math.min(1, Math.log1p(value) / Math.log1p(top));
-    image.data.set([...color(t), 255 * Math.min(.95, .25 + t * 1.4)], i * 4);
-  });
-  c.putImageData(image, 0, 0);
-  $('most').textContent = Math.round(top).toLocaleString('en');
+  return `rgb(${[1, 2, 3].map(k => Math.round(a[k] + (b[k] - a[k]) * f))})`;
 }
 function draw() {
   const box = canvas.getBoundingClientRect(), d = devicePixelRatio || 1;
@@ -75,39 +52,46 @@ function draw() {
   if (!W || !H) return;
   canvas.width = W * d; canvas.height = H * d;
   g.setTransform(d, 0, 0, d, 0, 0);
-  g.fillStyle = '#263a45'; g.strokeStyle = '#0F4C75'; g.lineWidth = .5;
-  for (const ring of M.land) {
-    let last = null;
-    g.beginPath();
-    for (const [lon, lat] of ring) {
-      const p = at(lat, lon);
-      if (last === null || Math.abs(lon - last) > 180) g.moveTo(...p); else g.lineTo(...p);
-      last = lon;
+  const key = +measure.value, top = Math.max(1, ...Object.values(M.countries).map(c => c[key]));
+  const fill = code => {
+    const c = M.countries[code];
+    return c ? color(top > 1 ? Math.log(c[key]) / Math.log(top) : 1) : '#2b3b45';
+  };
+  $('most').textContent = top.toLocaleString('en');
+  g.strokeStyle = '#1B262C'; g.lineWidth = .6;
+  paths = {};
+  for (const [code, rings] of Object.entries(M.shapes)) {
+    const path = paths[code] = new Path2D();
+    for (const ring of rings) {
+      ring.forEach(([lon, lat], i) => i ? path.lineTo(...at(lat, lon)) : path.moveTo(...at(lat, lon)));
+      path.closePath();
     }
-    g.fill(); g.stroke();
+    g.fillStyle = fill(code);
+    g.fill(path, 'evenodd'); g.stroke(path);
   }
-  g.imageSmoothingQuality = 'high';
-  g.drawImage(heat, 0, 0, W, H);
+  dots = Object.entries(M.countries).filter(([code]) => !M.shapes[code]).map(([code, c]) => [code, ...at(c[2], c[3])]);
+  for (const [code, x, y] of dots) {
+    g.fillStyle = fill(code);
+    g.beginPath(); g.arc(x, y, W < 600 ? 2.5 : 4, 0, 7); g.fill(); g.stroke();
+  }
 }
 const ramp = $('ramp').getContext('2d');
-for (let x = 0; x < 160; x++) { ramp.fillStyle = `rgb(${color(x / 159)})`; ramp.fillRect(x, 0, 1, 10) }
+for (let x = 0; x < 160; x++) { ramp.fillStyle = color(x / 159); ramp.fillRect(x, 0, 1, 10) }
 
 const plural = (n, one, many) => n.toLocaleString('en') + ' ' + (n === 1 ? one : many);
 canvas.addEventListener('pointermove', e => {
   const box = canvas.getBoundingClientRect(), x = e.clientX - box.left, y = e.clientY - box.top;
-  let best = null, reach = 14;
-  for (const place of M.places) {
-    const p = at(place[1], place[2]), d = Math.hypot(p[0] - x, p[1] - y);
-    if (d < reach) { reach = d; best = place }
-  }
-  tip.hidden = !best;
-  if (!best) return;
-  tip.textContent = country(best[0]) + ' · ' + plural(best[3], 'session', 'sessions') + ' · ' +
-    plural(best[4], 'address', 'addresses');
+  const d = devicePixelRatio || 1;
+  const code = dots.find(p => Math.hypot(p[1] - x, p[2] - y) < 7)?.[0] ||
+    Object.keys(paths).find(c => g.isPointInPath(paths[c], x * d, y * d, 'evenodd'));
+  tip.hidden = !code;
+  if (!code) return;
+  const c = M.countries[code];
+  tip.textContent = country(code) + ' · ' +
+    (c ? plural(c[0], 'session', 'sessions') + ' · ' + plural(c[1], 'address', 'addresses') : 'no connections');
   tip.style.left = Math.max(0, Math.min(x + 10, W - tip.offsetWidth)) + 'px';
   tip.style.top = y + 12 + 'px';
 });
 canvas.addEventListener('pointerleave', () => tip.hidden = true);
-measure.addEventListener('change', () => { buildHeat(); draw() });
+measure.addEventListener('change', draw);
 new ResizeObserver(draw).observe(canvas);
-buildHeat();

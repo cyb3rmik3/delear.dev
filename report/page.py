@@ -9,12 +9,13 @@ from pathlib import Path
 
 from analyse import (BEHAVIOURS, GROUPS, INTRUSION, KNOWN_FILES, MAIL_PORTS, OTHER, PROXY, SERVICES,
                      CHECK, mask)
+from clean import Cleaner
 
 HERE = Path(__file__).parent
 CSS_GROUP = ["g-intrusion", "g-proxy", "g-check", "g-other"]
 SAFE_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,19}")
 SAFE_BANNER = re.compile(r"SSH-[\d.]+-[A-Za-z][\w.+ -]{0,38}")
-MAX_SOURCES, MAX_FILES = 200, 40
+MAX_SOURCES, MAX_FILES, MAX_RAW = 200, 40, 100
 
 
 def n(value):
@@ -154,14 +155,37 @@ def day_chart(v):
 
 
 def map_data(v):
-    """[country, lat, lon, sessions, addresses] per place. A place can hold many sources."""
-    places = collections.defaultdict(lambda: [0, set()])
+    """{country: [sessions, addresses, lat, lon]}. The point is for countries too small to have a shape."""
+    found = collections.defaultdict(lambda: [0, {}])
     for s in v.r.sessions.values():
         place = v.places.get(s.ip)
         if place:
-            places[place][0] += 1
-            places[place][1].add(s.ip)
-    return [[*place, count, len(ips)] for place, (count, ips) in sorted(places.items())]
+            found[place[0]][0] += 1
+            found[place[0]][1][s.ip] = place[1:]
+    return {code: [count, len(spots), *(round(sum(p[i] for p in spots.values()) / len(spots)) for i in (0, 1))]
+            for code, (count, spots) in sorted(found.items())}
+
+
+def service(port):
+    return f"{port} · {SERVICES[port]}" if port in SERVICES else str(port) if isinstance(port, int) else "?"
+
+
+def ranked(counts):
+    return sorted(counts.items(), key=lambda x: (-x[1][0], -len(x[1][1]), str(x[0])))
+
+
+def shown_passwords(r):
+    """Passwords that several addresses tried. One that a single source used could be a
+    real person's, or a message meant for this page."""
+    return [(p, c) for p, c in ranked(r.passwords) if len(c[1]) >= 2]
+
+
+def top_of(count, word):
+    return f"the {MAX_RAW} {word} of {n(count)}" if count > MAX_RAW else f"all {n(count)}"
+
+
+def raw(text):
+    return f'<code class="raw">{escape(text)}</code>'
 
 
 def cards(v):
@@ -203,6 +227,8 @@ def source_rows(v):
 def render(r, places, config, findings=None, geo_date=""):
     mask_ips = config["mask_ips"]
     v = View(r, places, mask_ips)
+    clean = Cleaner(r.never_publish, r.ips if mask_ips else set(), mask)
+    passwords = [(clean(p, 60), c, ips) for p, (c, ips) in shown_passwords(r)[:MAX_RAW]]
     chart, chart_table = day_chart(v)
     have, want = len(r.present), len(r.days)
     missing = [d for d in r.days if d not in r.present and r.present and d > min(r.present)]
@@ -227,8 +253,7 @@ def render(r, places, config, findings=None, geo_date=""):
 
     ports = collections.Counter()
     for port, (count, _) in r.ports.items():
-        port = port if isinstance(port, int) else -1
-        ports[f"{port} · {SERVICES[port]}" if port in SERVICES else "Other ports"] += count
+        ports[service(port)] += count
     banners = collections.Counter()
     for banner, count in r.banners.items():
         safe = SAFE_BANNER.fullmatch(banner) and not re.search(r"(\d+\.){3}\d+", banner)
@@ -254,11 +279,23 @@ def render(r, places, config, findings=None, geo_date=""):
         "chart": chart, "chart_table": chart_table,
         "legend": "".join(f'<span><i class="{CSS_GROUP[g]}"></i>{GROUPS[g]}</span>' for g in range(4)),
         "cards": cards(v),
-        "usernames": bars(shown_usernames(r), "attempts"),
+        "usernames": bars([(clean(u), c) for u, c in shown_usernames(r)], "attempts"),
         "logins": f"{n(r.accepted)} logins accepted, {n(r.rejected)} rejected, with "
                   f"{plural(len(r.passwords), 'different password')}.",
         "ports": bars(ports.most_common(10), "requests"),
-        "banners": bars(banners.most_common(10), "sessions"),
+        "passwords": bars([(p, c) for p, c, _ in passwords[:12]], "attempts"),
+        "password_table": table(["Password", "Attempts", "Addresses"],
+                                [[raw(p), n(c), n(len(ips))] for p, c, ips in passwords]),
+        "password_shown": n(len(passwords)),
+        "targets": table(["Destination", "Service", "Requests", "Addresses"],
+                         [[raw(clean(host, 100)), service(port), n(c), n(len(ips))]
+                          for (host, port), (c, ips) in ranked(r.targets)[:MAX_RAW]]),
+        "target_shown": top_of(len(r.targets), "busiest"),
+        "commands": table(["Command", "Times", "Addresses"],
+                          [[raw(clean(text)), n(c), n(len(ips))]
+                           for text, (c, ips) in ranked(r.commands)[:MAX_RAW] if text.strip()]),
+        "command_shown": top_of(len(r.commands), "most typed").capitalize(),
+        "banners": bars([(clean(b), c) for b, c in banners.most_common(10)], "sessions"),
         "hassh": table(["HASSH", "Sessions"], [[f"<code>{h}</code>", n(c)] for h, c in hassh]),
         "files": table(["SHA-256 (opens VirusTotal)", "What it is", "Events", "Addresses", "Last seen"], file_rows(r)),
         "file_count": n(len(r.files)),
@@ -275,7 +312,7 @@ def render(r, places, config, findings=None, geo_date=""):
         "contact": (f'<a href="mailto:{escape(config["contact"])}">{escape(config["contact"])}</a>'
                     if config["contact"] else "<b>[contact address to be added]</b>"),
         "geo": f" ({escape(geo_date)} edition)" if geo_date else "",
-        "data": json.dumps({"land": json.loads((HERE / "land.json").read_text()), "places": map_data(v),
+        "data": json.dumps({"shapes": json.loads((HERE / "countries.json").read_text()), "countries": map_data(v),
                             "end": str(r.last_day)}, separators=(",", ":")).replace("<", "\\u003c"),
         "script": (HERE / "page.js").read_text(),
         "style": (HERE / "page.css").read_text(),

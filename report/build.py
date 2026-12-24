@@ -35,8 +35,8 @@ def facts(r, v):
     """What the writer of the findings needs. Private: never commit this file."""
     last = str(r.last_day)
     earlier = [sum(v.per_day[str(d)]) for d in r.present if d != r.last_day]
-    unknown = [{"command": c[:200], "times": k, "addresses": len(r.command_ips[c])}
-               for c, k in r.commands.most_common()
+    unknown = [{"command": c[:200], "times": k, "addresses": len(ips)}
+               for c, (k, ips) in r.commands.items()
                if not any(rule.search(c) for _, rule in analyse.RULES) and not analyse.QUICK_CHECK.fullmatch(c)]
     unknown.sort(key=lambda x: (-x["addresses"], -x["times"]))
     return {
@@ -79,21 +79,16 @@ def main():
         sys.exit(f"No logs between {r.days[0]} and {day}.")
     if day not in r.present:
         print(f"Warning: there is no log for {day}.")
+    # The VPS may be named after the site. That name is public; its address is not.
+    r.never_publish = [name for name in r.never_publish if name != config["site"]]
     places = analyse.locate(r.ips, args.geo)
     if args.facts:
         args.facts.write_text(json.dumps(facts(r, page.View(r, places, True)), indent=1))
 
     html = page.render(r, places, config, written_findings(args.findings, day), args.geo_date)
     empty = page.render(analyse.Result(day, config["window_days"]), {}, config, None, args.geo_date)
-    # The VPS may be named after the site. That name is public; its address is not.
-    r.never_publish = [name for name in r.never_publish if name != config["site"]]
-    own = analyse.own_words() + " " + " ".join(sum(page.auto_findings(page.View(r, places, True)), ()))
-    found = check.problems(html, empty, r, config["mask_ips"], [u for u, _ in page.shown_usernames(r)], own)
+    found = check.problems(html, empty, r, config["mask_ips"])
     if found:
-        texts = " ".join(sum(written_findings(args.findings, day) or [], ()))
-        clash = sorted(w for w in check.words(texts) & r.passwords if len(w) >= check.MIN_PASSWORD)
-        if clash:
-            print("Words in the findings that were also tried as passwords:", ", ".join(clash))
         sys.exit("Safety check failed:\n- " + "\n- ".join(found))
     if not r.never_publish:
         print("Warning: manifest.json names no server address, so the page was not checked for it.")
