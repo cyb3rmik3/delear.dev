@@ -59,7 +59,7 @@ def test_counts(result):
     assert v.sum_forwards == 3
     assert v.sources["192.0.2.x"]["sessions"] == 3 and len(v.sources["192.0.2.x"]["ips"]) == 2
     data = page.map_data(v)
-    assert sum(e[3] for e in data["ev"]) == 5 and data["hours"] == 72
+    assert data == [["JP", 36, 140, 2, 1], ["NL", 52, 5, 3, 2]]
 
 
 def test_masked_page_is_clean(result):
@@ -73,7 +73,7 @@ def test_masked_page_is_clean(result):
 
 def test_full_addresses_are_one_switch(result):
     html, found = verdict(result, mask_ips=False)
-    assert found == [] and "192.0.2.10" in html and "HoneypotIPs" in html
+    assert found == [] and "192.0.2.10" in html
 
 
 @pytest.mark.parametrize("text, problem", [

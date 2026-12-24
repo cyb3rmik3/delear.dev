@@ -59,13 +59,13 @@ SERVICES = {22: "SSH", 25: "SMTP (mail)", 53: "DNS", 80: "HTTP", 110: "POP3 (mai
             995: "POP3S (mail)", 3389: "Remote Desktop", 8080: "HTTP (alternative)"}
 MAIL_PORTS = {25, 110, 143, 465, 587, 993, 995}
 
-# sha256: (what it is, is it worth hunting for)
+# sha256: what it is
 KNOWN_FILES = {
     "af77b643964afd794460d28ab8a11b0ec8790cd5463abfde126613a4f3bccd32":
-        ("Harmless two-line test script used during profiling", False),
+        "Harmless two-line test script used during profiling",
     "a8460f446be540410004b1a8db4083773fa46f7fe76fa84219c93daa1669f8f2":
-        ("SSH key file with the Outlaw / Dota key", True),
-    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855": ("Empty file", False),
+        "SSH key file with the Outlaw / Dota key",
+    "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855": "Empty file",
 }
 
 
@@ -119,7 +119,7 @@ class Result:
 def own_words():
     """Text on the page that this file wrote, whatever is in the logs."""
     return " ".join([*(part for b in BEHAVIOURS.values() for part in b if isinstance(part, str)),
-                     *SERVICES.values(), *(what for what, _ in KNOWN_FILES.values())])
+                     *SERVICES.values(), *KNOWN_FILES.values()])
 
 
 def scalar(value):

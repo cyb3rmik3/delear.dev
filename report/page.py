@@ -154,35 +154,14 @@ def day_chart(v):
 
 
 def map_data(v):
-    """Dots are places, not addresses: one dot can stand for many sources."""
-    start = min(v.r.present, default=None)
-    if not start:
-        return {"src": [], "ev": [], "start": "", "hours": 24}
-    cells, order = {}, []
-    events = collections.Counter()
+    """[country, lat, lon, sessions, addresses] per place. A place can hold many sources."""
+    places = collections.defaultdict(lambda: [0, set()])
     for s in v.r.sessions.values():
         place = v.places.get(s.ip)
-        if not place:
-            continue
-        if place not in cells:
-            cells[place] = len(order)
-            order.append([*place, 0, [0, 0, 0, 0]])
-        cell, group = cells[place], top_group(s.behaviours())
-        order[cell][3] += 1
-        order[cell][4][group] += 1
-        hour = (int(s.start[11:13]) + 24 * v.r.days.index(day_of(v, s)) - 24 * v.r.days.index(start))
-        events[hour, cell, group] += 1
-    # The colour is the most serious thing seen from that place.
-    src = [[code, lat, lon, count, next(g for g in range(4) if groups[g])]
-           for code, lat, lon, count, groups in order]
-    return {"src": src, "ev": [[h, c, g, k] for (h, c, g), k in sorted(events.items())],
-            "start": str(start), "hours": 24 * ((v.r.last_day - start).days + 1)}
-
-
-def day_of(v, s):
-    if not hasattr(v, "day_index"):
-        v.day_index = {str(day): day for day in v.r.days}
-    return v.day_index[s.start[:10]]
+        if place:
+            places[place][0] += 1
+            places[place][1].add(s.ip)
+    return [[*place, count, len(ips)] for place, (count, ips) in sorted(places.items())]
 
 
 def cards(v):
@@ -201,7 +180,7 @@ def cards(v):
 def file_rows(r):
     rows = []
     for sha, (events, ips, days) in sorted(r.files.items(), key=lambda x: (-max(map(int_day, x[1][2])), -x[1][0])):
-        what = KNOWN_FILES.get(sha, ("Not analysed",))[0]
+        what = KNOWN_FILES.get(sha, "Not analysed")
         rows.append([f'<a class="hash" href="https://www.virustotal.com/gui/file/{sha}" rel="noopener noreferrer" '
                      f'target="_blank">{sha}</a>', what, n(events), n(len(ips)), f'<span class="date">{max(days)}</span>'])
     return rows[:MAX_FILES]
@@ -209,38 +188,6 @@ def file_rows(r):
 
 def int_day(day):
     return int(day.replace("-", ""))
-
-
-def kql(v, mask_ips):
-    r = v.r
-    hashes = [sha for sha in sorted(r.files, key=lambda s: -r.files[s][0])
-              if KNOWN_FILES.get(sha, ("", True))[1]][:MAX_FILES]
-    parts = []
-    if hashes:
-        listed = ",\n    ".join(f'"{sha}"' for sha in hashes)
-        parts.append(f"""// Files dropped on the honeypot
-let HoneypotFiles = dynamic([
-    {listed}]);
-DeviceFileEvents
-| where Timestamp > ago(30d)
-| where SHA256 in (HoneypotFiles)
-| project Timestamp, DeviceName, ActionType, FolderPath, SHA256""")
-    parts.append("""// Changes to SSH keys on Linux devices
-DeviceFileEvents
-| where Timestamp > ago(30d)
-| where FileName =~ "authorized_keys"
-| where ActionType in ("FileCreated", "FileModified", "FileRenamed")
-| project Timestamp, DeviceName, ActionType, FolderPath, InitiatingProcessAccountName, InitiatingProcessCommandLine""")
-    if not mask_ips:
-        logged_in = sorted({s.ip for s in r.sessions.values() if s.login}, key=lambda ip: -v.per_ip[ip])[:MAX_SOURCES]
-        listed = ", ".join(f'"{ip}"' for ip in logged_in)
-        parts.append(f"""// Network traffic involving addresses that logged in to the honeypot
-let HoneypotIPs = dynamic([{listed}]);
-DeviceNetworkEvents
-| where Timestamp > ago(30d)
-| where RemoteIP in (HoneypotIPs)
-| project Timestamp, DeviceName, ActionType, RemoteIP, LocalPort, RemotePort""")
-    return "\n\n".join(parts)
 
 
 def source_rows(v):
@@ -323,13 +270,12 @@ def render(r, places, config, findings=None, geo_date=""):
         "source_shown": (f"The {MAX_SOURCES} busiest of {n(len(v.sources))}." if len(v.sources) > MAX_SOURCES
                          else f"All {n(len(v.sources))}, busiest first."),
         "sources": "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in source_rows(v)),
-        "kql": escape(kql(v, mask_ips)),
         "masking": ("Published addresses are shortened to their network."
                     if mask_ips else "Source addresses are published in full so that defenders can use them."),
         "contact": (f'<a href="mailto:{escape(config["contact"])}">{escape(config["contact"])}</a>'
                     if config["contact"] else "<b>[contact address to be added]</b>"),
         "geo": f" ({escape(geo_date)} edition)" if geo_date else "",
-        "data": json.dumps({"land": json.loads((HERE / "land.json").read_text()), **map_data(v),
+        "data": json.dumps({"land": json.loads((HERE / "land.json").read_text()), "places": map_data(v),
                             "end": str(r.last_day)}, separators=(",", ":")).replace("<", "\\u003c"),
         "script": (HERE / "page.js").read_text(),
         "style": (HERE / "page.css").read_text(),
