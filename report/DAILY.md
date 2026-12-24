@@ -29,7 +29,7 @@ on the VPS has probably failed (`journalctl -u delear-logs`).
 
 | Setting | Meaning |
 |---|---|
-| `mask_ips` | `true` shows `192.0.2.x`. `false` shows full addresses and adds the KQL query for them. |
+| `mask_ips` | `true` shows `192.0.2.x`. `false` shows full addresses. |
 | `site` | The public site name. It may appear on the page even if the VPS has the same host name. |
 | `live` | Must be `true` before anything is written to `docs/`. |
 | `contact` | Shown on the page for privacy requests. Required before publishing. |

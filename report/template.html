@@ -16,11 +16,10 @@
 <h2>Key findings</h2>
 <ul>{{findings}}</ul>
 <h2>Where the connections come from</h2>
-<p class="note">{{map_note}} This is where each address is registered, not where the attacker sits: rented servers, VPNs, Tor exits and compromised machines all skew it. Athens is a symbolic end point, not the honeypot's location.</p>
+<p class="note">{{map_note}} This is where each address is registered, not where the attacker sits: rented servers, VPNs, Tor exits and compromised machines all skew it.</p>
 <div class="map">
-<div class="stage"><canvas id="map" role="img" aria-label="Animated map of connections from source locations to Athens. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
-<div class="ctl"><button id="play">Play</button><label>Speed <select id="speed"><option value="0.4">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label><input id="time" type="range" min="0" step="1" value="0" aria-label="Time in the period"><output id="clock"></output></div>
-<div class="legend"><span><i style="background:#FF9F45"></i>Intrusion activity</span><span><i style="background:#BBE1FA"></i>Proxy attempts</span><span><i style="background:#3282B8"></i>Quick checks</span><span><i style="background:#7b8a93"></i>Other</span><span>Thicker line = more sessions</span></div>
+<div class="stage"><canvas id="map" role="img" aria-label="World heatmap of where connections come from. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
+<div class="ctl"><label>Show <select id="measure"><option value="3" selected>Sessions</option><option value="4">Addresses</option></select></label><span class="scale"><span>1</span><canvas id="ramp" width="160" height="10" aria-hidden="true"></canvas><span id="most"></span></span><span>Each colour step is a multiple, not an equal amount.</span></div>
 </div>
 <details><summary>Show countries as a table</summary>{{countries}}</details>
 <h2>Sessions per day</h2>
@@ -44,16 +43,6 @@
 <p class="note">{{source_shown}} {{source_note}}</p>
 <div class="tools"><input id="q" type="search" placeholder="Filter by address, country or behaviour" aria-label="Filter sources"><button id="csv">Download CSV</button></div>
 <div class="panel tall"><div class="scroll"><table id="ips"><thead><tr><th>{{source_head}}</th><th>Addresses</th><th>Country</th><th>Sessions</th><th>Logins</th><th>Commands</th><th>Forwards</th><th>Active days</th><th>Last seen</th><th>Behaviour</th></tr></thead><tbody>{{sources}}</tbody></table></div></div>
-<h2>For defenders</h2>
-<ul>
-<li>Use SSH keys only, disable password and root login, and limit who can reach port 22.</li>
-<li>Set <code>AllowTcpForwarding no</code> where forwarding is not needed.</li>
-<li>Alert on changes to SSH key files, and on programs created and then deleted in system folders.</li>
-</ul>
-<h3>KQL for Microsoft Defender XDR</h3>
-<p class="note">A file hash here means the file was left on the honeypot, not that it was analysed. Attackers can also drop ordinary files, so check a match before acting on it.</p>
-<div class="tools"><button id="copy">Copy queries</button></div>
-<pre id="kql" class="tall">{{kql}}</pre>
 <h2>Data and privacy</h2>
 <ul>
 <li>This is a private research project. The honeypot records connections made to it: source address, time, login attempts and commands. The purpose is to study and share how attacks on exposed servers work.</li>
