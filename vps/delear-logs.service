@@ -1,0 +1,18 @@
+[Unit]
+Description=Send finished Cowrie log days to the private repository
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I /usr/local/lib/delear/delear_logs.py
+Environment=HOME=/var/lib/delear
+Environment="GIT_SSH_COMMAND=ssh -F /dev/null -i /etc/delear/deploy_key -o IdentitiesOnly=yes -o UserKnownHostsFile=/etc/delear/known_hosts -o StrictHostKeyChecking=yes"
+UMask=0077
+Nice=10
+TimeoutStartSec=30min
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/delear -/var/lib/docker/volumes

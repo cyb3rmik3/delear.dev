@@ -1,0 +1,10 @@
+[Unit]
+Description=Nightly Cowrie log transfer
+
+[Timer]
+# Cowrie days are UTC days, whatever the server's own time zone is.
+OnCalendar=*-*-* 00:20:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

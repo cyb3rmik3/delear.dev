@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{script_hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Delear: 30 days of attacks on an SSH honeypot</title>
+<style>{{style}}</style>
+</head>
+<body>
+<main>
+<h1>30 days of attacks on my SSH honeypot</h1>
+<p class="meta">Delear · Cowrie {{protocol}} honeypot · {{period}}, in UTC days. {{coverage}}</p>
+<div class="kpis">{{kpis}}</div>
+<h2>Key findings</h2>
+<ul>{{findings}}</ul>
+<h2>Where the connections come from</h2>
+<p class="note">{{map_note}} This is where each address is registered, not where the attacker sits: rented servers, VPNs, Tor exits and compromised machines all skew it. Athens is a symbolic end point, not the honeypot's location.</p>
+<div class="map">
+<div class="stage"><canvas id="map" role="img" aria-label="Animated map of connections from source locations to Athens. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
+<div class="ctl"><button id="play">Play</button><label>Speed <select id="speed"><option value="0.4">Slow</option><option value="1" selected>Normal</option><option value="3">Fast</option></select></label><input id="time" type="range" min="0" step="1" value="0" aria-label="Time in the period"><output id="clock"></output></div>
+<div class="legend"><span><i style="background:#FF9F45"></i>Intrusion activity</span><span><i style="background:#BBE1FA"></i>Proxy attempts</span><span><i style="background:#3282B8"></i>uname checks</span><span><i style="background:#7b8a93"></i>Other</span><span>Thicker line = more sessions</span></div>
+</div>
+<details><summary>Show countries as a table</summary>{{countries}}</details>
+<h2>Sessions per day</h2>
+<div class="panel">
+<div class="legend">{{legend}}<span><i class="none"></i>No log</span></div>
+{{chart}}
+<details><summary>Show as table</summary>{{chart_table}}</details>
+</div>
+<h2>What they did</h2>
+<p class="note">Grouped by behaviour. One address can appear in more than one group, and a shared behaviour does not prove a shared operator. Raw commands are not published.</p>
+<div class="grid">{{cards}}</div>
+<h2>Logins and proxy targets</h2>
+<p class="note">The honeypot accepts weak passwords on purpose: {{logins}} Passwords are not published, because some may be real ones reused from breaches.</p>
+<div class="grid"><div class="panel"><h3>Most tried usernames</h3>{{usernames}}</div>
+<div class="panel"><h3>Services requested through the proxy</h3>{{ports}}</div></div>
+<h2>Client fingerprints</h2>
+<div class="grid"><div class="panel"><h3>SSH client banners</h3>{{banners}}</div><div class="panel"><h3>HASSH fingerprints</h3>{{hassh}}</div></div>
+<h2>Files left behind ({{file_count}})</h2>
+<div class="panel">{{files}}</div>
+<h2>Busiest source {{source_word}}</h2>
+<p class="note">{{source_shown}} {{source_note}}</p>
+<div class="tools"><input id="q" type="search" placeholder="Filter by address, country or behaviour" aria-label="Filter sources"><button id="csv">Download CSV</button></div>
+<div class="panel tall"><div class="scroll"><table id="ips"><thead><tr><th>{{source_head}}</th><th>Addresses</th><th>Country</th><th>Sessions</th><th>Logins</th><th>Commands</th><th>Forwards</th><th>Active days</th><th>Last seen</th><th>Behaviour</th></tr></thead><tbody>{{sources}}</tbody></table></div></div>
+<h2>For defenders</h2>
+<ul>
+<li>Use SSH keys only, disable password and root login, and limit who can reach port 22.</li>
+<li>Set <code>AllowTcpForwarding no</code> where forwarding is not needed.</li>
+<li>Alert on changes to SSH key files, and on programs created and then deleted in system folders.</li>
+</ul>
+<h3>KQL for Microsoft Defender XDR</h3>
+<p class="note">A file hash here means the file was left on the honeypot, not that it was analysed. Attackers can also drop ordinary files, so check a match before acting on it.</p>
+<div class="tools"><button id="copy">Copy queries</button></div>
+<pre id="kql" class="tall">{{kql}}</pre>
+<h2>Data and privacy</h2>
+<ul>
+<li>This is a private research project. The honeypot records connections made to it: source address, time, login attempts and commands. The purpose is to study and share how attacks on exposed servers work.</li>
+<li>Logs are deleted after 30 days. They are stored on the honeypot server and in a private GitHub repository. The contents of forwarded traffic are removed before storage.</li>
+<li>{{masking}} Passwords, raw commands and forwarding destinations are never published.</li>
+<li>To ask about your data, or to have an address removed: {{contact}}.</li>
+</ul>
+<h2>Method and limits</h2>
+<ul>
+<li>Source: Cowrie JSON events, counted by a script. A session is grouped by the most serious thing it did.</li>
+<li>Cowrie imitates a shell, so follow-on behaviour may differ on a real host.</li>
+<li>Locations are approximate and rounded to whole degrees. <a href="https://db-ip.com" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a>{{geo}}. Map outlines: Natural Earth.</li>
+<li>Background: <a href="https://securelist.com/outlaw-botnet/116444/" rel="noopener noreferrer" target="_blank">Kaspersky Securelist on Outlaw</a> and <a href="https://isc.sans.edu/diary/32986" rel="noopener noreferrer" target="_blank">SANS ISC on the mdrfckr key</a>.</li>
+</ul>
+</main>
+<script type="application/json" id="data">{{data}}</script>
+<script>{{script}}</script>
+</body>
+</html>
