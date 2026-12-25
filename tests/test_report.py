@@ -149,3 +149,11 @@ def test_server_address_is_refused_even_with_full_addresses(result):
     result.ips.add("203.0.113.5")
     _, found = verdict(result, [("Finding.", "203.0.113.5")], mask_ips=False)
     assert found
+
+
+def test_about_page_is_built_and_linked(result):
+    config = json.loads((page.HERE / "config.json").read_text())
+    about = page.render_about(config)
+    assert (page.HERE.parent / "docs" / "about.html").read_text() == about, "rebuild docs/about.html"
+    assert "{{" not in about and check.problems(about, about, result, True) == []
+    assert 'href="about.html"' in verdict(result)[0] and 'href="./"' in about
