@@ -1,7 +1,11 @@
 # Daily run
 
 How the page is built each morning, after the VPS has sent the finished UTC day (00:20 UTC).
-Do all work outside this repository, in a temporary folder: this repository is public.
+Do all work outside this repository, in a temporary folder.
+
+**This repository is public.** Logs never belong here, and neither do real addresses, passwords or
+commands from them, including in tests, commits and pull requests. The one exception is the finished
+page in `docs/`, which has passed the safety check. The tests use invented logs.
 
 1. Update both repositories. `delear-logs` is replaced by a single new commit every night, so
    use `git fetch origin main && git reset --hard origin/main` there.
@@ -34,3 +38,9 @@ on the VPS has probably failed (`journalctl -u delear-logs`).
 | `live` | Must be `true` before anything is written to `docs/`. |
 | `contact` | Shown on the page for privacy requests. Required before publishing. |
 | `window_days` | Days on the page. The VPS keeps 30. |
+
+## Maintenance
+
+- **Log transfer:** `vps/install.sh` sets up the nightly timer on the VPS. Its deploy key can only
+  write to `delear-logs`, so a compromised VPS cannot change this site or its code.
+- **Tests:** `pip install pytest -r requirements.txt && python3 -m pytest tests`
