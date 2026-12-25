@@ -259,7 +259,7 @@ mark();
 // Country map. The colour scale is logarithmic, so that one very busy country does not
 // make all the others look the same.
 const TOP = 85, SPAN = 145;
-const RAMP = [[0, 28, 88, 128], [.5, 50, 130, 184], [.8, 187, 225, 250], [1, 255, 255, 255]];
+const RAMP = [[0, 16, 62, 134], [.5, 0, 98, 199], [.8, 146, 196, 247], [1, 255, 255, 255]];
 const canvas = $('map'), g = canvas.getContext('2d'), measure = $('measure'), tip = $('tip');
 const at = (lat, lon) => [(lon + 180) / 360 * W, (TOP - lat) / SPAN * H];
 let W = 0, H = 0, paths = {}, dots = [], picked = '';
@@ -278,10 +278,10 @@ function draw() {
   const key = +measure.value, top = Math.max(1, ...Object.values(M.countries).map(c => c[key]));
   const fill = code => {
     const c = M.countries[code];
-    return c ? color(top > 1 ? Math.log(c[key]) / Math.log(top) : 1) : '#2b3b45';
+    return c ? color(top > 1 ? Math.log(c[key]) / Math.log(top) : 1) : '#2a3052';
   };
   $('most').textContent = top.toLocaleString('en');
-  g.strokeStyle = '#1B262C'; g.lineWidth = .6;
+  g.strokeStyle = '#090e2e'; g.lineWidth = .6;
   paths = {};
   for (const [code, rings] of Object.entries(M.shapes)) {
     const path = paths[code] = new Path2D();
@@ -298,7 +298,7 @@ function draw() {
     g.beginPath(); g.arc(x, y, W < 600 ? 2.5 : 4, 0, 7); g.fill(); g.stroke();
   }
   if (!picked) return;
-  g.strokeStyle = '#FF9F45'; g.lineWidth = 2;
+  g.strokeStyle = '#f09c08'; g.lineWidth = 2;
   if (paths[picked]) g.stroke(paths[picked]);
   else {
     const [, x, y] = dots.find(p => p[0] === picked);
