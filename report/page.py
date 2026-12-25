@@ -355,8 +355,10 @@ def render(r, places, config, findings=None, geo_date=""):
                             "days": day_data(v), "groups": GROUPS, "behaviours": behaviour_data(v),
                             "end": str(r.last_day)}, separators=(",", ":")).replace("<", "\\u003c"),
         "script": (HERE / "page.js").read_text(),
+        "theme": (HERE / "theme.js").read_text(),
         "style": (HERE / "page.css").read_text(),
     }
-    values["script_hash"] = base64.b64encode(hashlib.sha256(values["script"].encode()).digest()).decode()
+    for name in ("script", "theme"):
+        values[name + "_hash"] = base64.b64encode(hashlib.sha256(values[name].encode()).digest()).decode()
     # One pass, so a value that happens to contain {{...}} is never filled in again.
     return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], (HERE / "template.html").read_text())

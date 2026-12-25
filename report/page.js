@@ -17,6 +17,23 @@ const make = (tag, props = {}, ...children) => {
 const plural = (n, one, many) => n.toLocaleString('en') + ' ' + (n === 1 ? one : many);
 for (const el of document.querySelectorAll('[data-code]')) el.title = country(el.dataset.code);
 
+// Light or dark. Only a choice that differs from the device setting is saved, in this browser alone.
+const theme = $('theme'), deviceDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.dataset.theme || (deviceDark.matches ? 'dark' : 'light')) === 'dark';
+const labelTheme = () => {
+  theme.textContent = isDark() ? '\u2600\uFE0E Light' : '\u263E\uFE0E Dark';
+  theme.setAttribute('aria-label', `Switch to ${isDark() ? 'light' : 'dark'} mode`);
+};
+theme.addEventListener('click', () => {
+  const next = isDark() ? 'light' : 'dark', save = (next === 'dark') !== deviceDark.matches;
+  if (save) document.documentElement.dataset.theme = next;
+  else delete document.documentElement.dataset.theme;
+  try { save ? localStorage.setItem('theme', next) : localStorage.removeItem('theme') } catch {}
+  labelTheme();
+});
+deviceDark.addEventListener('change', labelTheme);
+labelTheme();
+
 // Long cells: three lines, and a button when there is more to show at this width.
 const foldSize = new ResizeObserver(entries => {
   for (const {target: text} of entries) {
