@@ -348,17 +348,30 @@ def render(r, places, config, findings=None, geo_date=""):
                          source_rows(v), (1, 3, 4, 5, 6, 7)),
         "masking": ("Published addresses are shortened to their network."
                     if mask_ips else "Source addresses are published in full so that defenders can use them."),
-        "contact": (f'<a href="mailto:{escape(config["contact"])}">{escape(config["contact"])}</a>'
-                    if config["contact"] else "<b>[contact address to be added]</b>"),
+        "contact": contact(config),
         "geo": f" ({escape(geo_date)} edition)" if geo_date else "",
         "data": json.dumps({"shapes": json.loads((HERE / "countries.json").read_text()), "countries": map_data(v),
                             "days": day_data(v), "groups": GROUPS, "behaviours": behaviour_data(v),
                             "end": str(r.last_day)}, separators=(",", ":")).replace("<", "\\u003c"),
-        "script": (HERE / "page.js").read_text(),
-        "theme": (HERE / "theme.js").read_text(),
-        "style": (HERE / "page.css").read_text(),
     }
+    return fill("template.html", values, "switch.js", "page.js")
+
+
+def render_about(config):
+    """The About page. It holds no log data, so it only changes when its source does."""
+    return fill("about.html", {"contact": contact(config)}, "switch.js")
+
+
+def contact(config):
+    address = escape(config["contact"])
+    return f'<a href="mailto:{address}">{address}</a>' if address else "<b>[contact address to be added]</b>"
+
+
+def fill(template, values, *scripts):
+    """Put the values, the shared style and the scripts into a template."""
+    values = {**values, "script": "".join((HERE / name).read_text() for name in scripts),
+              "theme": (HERE / "theme.js").read_text(), "style": (HERE / "page.css").read_text()}
     for name in ("script", "theme"):
         values[name + "_hash"] = base64.b64encode(hashlib.sha256(values[name].encode()).digest()).decode()
     # One pass, so a value that happens to contain {{...}} is never filled in again.
-    return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], (HERE / "template.html").read_text())
+    return re.sub(r"\{\{(\w+)\}\}", lambda m: values[m[1]], (HERE / template).read_text())

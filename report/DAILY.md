@@ -21,10 +21,13 @@ page in `docs/`, which has passed the safety check. The tests use invented logs.
    - Mark a guess as an assessment.
    - The page itself lists commands, passwords and forwarding destinations. `clean.py` prepares
      them. The findings still describe them instead of quoting them.
-5. Build again with `--findings /tmp/findings.json` and `--publish`. This writes `docs/index.html`,
-   but only when `config.json` has `"live": true` and a contact address.
+5. Build again with `--findings /tmp/findings.json` and `--publish`. This writes `docs/index.html`
+   and `docs/about.html`, but only when `config.json` has `"live": true` and a contact address.
 6. If the safety check fails, stop and report it. Do not weaken the check or edit the page by hand.
-7. Commit only `docs/index.html`, on a branch, and open a pull request. The page goes live when it is merged.
+7. Commit only `docs/index.html` (and `docs/about.html` if it changed), on a branch, and open a
+   pull request. The page goes live when it is merged.
+
+The About page has no log data. Its text is in `report/about.html`; `docs/about.html` is built from it.
 
 If the last day is missing, still build: the page shows the gap. Report it, because the transfer
 on the VPS has probably failed (`journalctl -u delear-logs`).

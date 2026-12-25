@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{theme_hash}}' 'sha256-{{script_hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Delear is a honeypot research project. The name is Greek for bait.">
+<title>About Delear</title>
+<script>{{theme}}</script>
+<style>{{style}}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<nav class="toc pages" aria-label="Pages">
+<a class="page" href="./">Attack report</a>
+<button type="button" id="theme" class="script-only"></button>
+</nav>
+<main id="main" class="about">
+<h1>About Delear</h1>
+<div class="word">
+<b lang="el">δέλεαρ</b>
+<p><i>delear</i>, Greek noun: bait, or anything used to lure.</p>
+</div>
+<p>The word is ancient, and Greek still uses it today. Even in classical texts it meant both real bait and the kind that is set for people. Say it <i>THEH-leh-ar</i>, with the "th" of "this".</p>
+<p>It is also a fair description of this project. Delear is a honeypot: a server put on the internet to be attacked, so that the attacks can be studied.</p>
+<h2>How it works</h2>
+<ol class="steps">
+<li><b>The bait</b> The server runs <a href="https://github.com/cowrie/cowrie" rel="noopener noreferrer" target="_blank">Cowrie</a>, open-source software that imitates a Linux machine with remote login. It accepts weak passwords on purpose.</li>
+<li><b>The catch</b> No real service runs behind it and nobody is invited to use it, so nearly every connection is a scan or an attack. Cowrie records the passwords tried, the commands typed and the files left behind.</li>
+<li><b>The report</b> Each finished day is added to <a href="./">the attack report</a>, which covers the last 30 days: where the connections come from, what the attackers do and what changed.</li>
+</ol>
+<h2>Why run it</h2>
+<p>Any server on the internet is probed all day by automated attacks, and most of that goes unseen. Delear records it from one exposed server and shares the results for free, for anyone who defends systems or is curious about what happens to them.</p>
+<h2>What to keep in mind</h2>
+<ul>
+<li>This is one server in one place. It shows what reaches that server, not the whole internet.</li>
+<li>A source address is not a culprit. Many attacks come through hacked or rented machines.</li>
+<li>Delear only listens. It does not attack back, and it does not pass on the traffic that attackers try to send through it.</li>
+<li>Logs are deleted after 30 days. <a href="./#privacy">Data and privacy</a> explains what is kept and published.</li>
+</ul>
+<h2>Contact</h2>
+<p>For questions, corrections or privacy requests, write to {{contact}}.</p>
+</main>
+<script>{{script}}</script>
+</body>
+</html>

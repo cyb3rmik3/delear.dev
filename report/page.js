@@ -7,7 +7,6 @@ const names = new Intl.DisplayNames('en', {type: 'region'});
 const country = code => { try { return names.of(code) } catch { return code } };
 for (const el of document.querySelectorAll('[data-cc]')) el.textContent = country(el.dataset.cc);
 
-document.documentElement.classList.add('js');
 const make = (tag, props = {}, ...children) => {
   const el = document.createElement(tag);
   for (const [key, value] of Object.entries(props)) key.includes('-') ? el.setAttribute(key, value) : el[key] = value;
@@ -16,23 +15,6 @@ const make = (tag, props = {}, ...children) => {
 };
 const plural = (n, one, many) => n.toLocaleString('en') + ' ' + (n === 1 ? one : many);
 for (const el of document.querySelectorAll('[data-code]')) el.title = country(el.dataset.code);
-
-// Light or dark. Only a choice that differs from the device setting is saved, in this browser alone.
-const theme = $('theme'), deviceDark = matchMedia('(prefers-color-scheme: dark)');
-const isDark = () => (document.documentElement.dataset.theme || (deviceDark.matches ? 'dark' : 'light')) === 'dark';
-const labelTheme = () => {
-  theme.textContent = isDark() ? '\u2600\uFE0E Light' : '\u263E\uFE0E Dark';
-  theme.setAttribute('aria-label', `Switch to ${isDark() ? 'light' : 'dark'} mode`);
-};
-theme.addEventListener('click', () => {
-  const next = isDark() ? 'light' : 'dark', save = (next === 'dark') !== deviceDark.matches;
-  if (save) document.documentElement.dataset.theme = next;
-  else delete document.documentElement.dataset.theme;
-  try { save ? localStorage.setItem('theme', next) : localStorage.removeItem('theme') } catch {}
-  labelTheme();
-});
-deviceDark.addEventListener('change', labelTheme);
-labelTheme();
 
 // Long cells: three lines, and a button when there is more to show at this width.
 const foldSize = new ResizeObserver(entries => {
@@ -251,7 +233,7 @@ let chartWidth = chart.clientWidth;
 new ResizeObserver(() => { if (chart.clientWidth !== chartWidth) { chartWidth = chart.clientWidth; drawChart() } }).observe(chart);
 
 // Contents: a menu on small screens, and a mark on the section being read.
-const menu = $('toc-button'), links = [...document.querySelectorAll('.toc a')];
+const menu = $('toc-button'), links = [...document.querySelectorAll('#toc-list a')];
 const toggleMenu = open => menu.setAttribute('aria-expanded', open);
 menu.addEventListener('click', () => toggleMenu(menu.getAttribute('aria-expanded') !== 'true'));
 document.querySelector('.toc').addEventListener('keydown', e => {

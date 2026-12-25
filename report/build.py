@@ -4,7 +4,7 @@
     build.py --logs ../delear-logs --geo geo/*.mmdb --out /tmp/preview.html --facts /tmp/facts.json
     build.py --logs ../delear-logs --geo geo/*.mmdb --findings /tmp/findings.json --publish
 
---publish writes docs/index.html. It refuses unless "live" is true and "contact"
+--publish writes docs/index.html and docs/about.html. It refuses unless "live" is true and "contact"
 is set in config.json. Nothing is written when the safety check fails.
 """
 import argparse
@@ -87,7 +87,9 @@ def main():
 
     html = page.render(r, places, config, written_findings(args.findings, day), args.geo_date)
     empty = page.render(analyse.Result(day, config["window_days"]), {}, config, None, args.geo_date)
-    found = check.problems(html, empty, r, config["mask_ips"])
+    about = page.render_about(config)
+    found = check.problems(html, empty, r, config["mask_ips"]) + [
+        f"About page: {problem}" for problem in check.problems(about, about, r, config["mask_ips"])]
     if found:
         sys.exit("Safety check failed:\n- " + "\n- ".join(found))
     if not r.never_publish:
@@ -101,7 +103,8 @@ def main():
     for target in targets:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(html)
-        print(f"Wrote {target} ({len(html) / 1000:.0f} KB)")
+        target.with_name("about.html").write_text(about)
+        print(f"Wrote {target} ({len(html) / 1000:.0f} KB) and about.html")
     print(f"Safety check passed. {len(r.sessions)} sessions, {len(r.present)} of {len(r.days)} days.")
 
 
