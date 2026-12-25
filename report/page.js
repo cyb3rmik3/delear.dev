@@ -17,7 +17,31 @@ const make = (tag, props = {}, ...children) => {
 const plural = (n, one, many) => n.toLocaleString('en') + ' ' + (n === 1 ? one : many);
 for (const el of document.querySelectorAll('[data-code]')) el.title = country(el.dataset.code);
 
-// Long cells: three lines and a button for the rest.
+// Light or dark. Only a choice that differs from the device setting is saved, in this browser alone.
+const theme = $('theme'), deviceDark = matchMedia('(prefers-color-scheme: dark)');
+const isDark = () => (document.documentElement.dataset.theme || (deviceDark.matches ? 'dark' : 'light')) === 'dark';
+const labelTheme = () => {
+  theme.textContent = isDark() ? '\u2600\uFE0E Light' : '\u263E\uFE0E Dark';
+  theme.setAttribute('aria-label', `Switch to ${isDark() ? 'light' : 'dark'} mode`);
+};
+theme.addEventListener('click', () => {
+  const next = isDark() ? 'light' : 'dark', save = (next === 'dark') !== deviceDark.matches;
+  if (save) document.documentElement.dataset.theme = next;
+  else delete document.documentElement.dataset.theme;
+  try { save ? localStorage.setItem('theme', next) : localStorage.removeItem('theme') } catch {}
+  labelTheme();
+});
+deviceDark.addEventListener('change', labelTheme);
+labelTheme();
+
+// Long cells: three lines, and a button when there is more to show at this width.
+const foldSize = new ResizeObserver(entries => {
+  for (const {target: text} of entries) {
+    if (!text.parentElement.classList.contains('open')) {
+      text.parentElement.lastElementChild.hidden = text.scrollHeight <= text.clientHeight + 1;
+    }
+  }
+});
 for (const box of document.querySelectorAll('.fold')) {
   const button = make('button', {type: 'button', textContent: 'Show all', 'aria-expanded': 'false'});
   button.addEventListener('click', () => {
@@ -26,6 +50,7 @@ for (const box of document.querySelectorAll('.fold')) {
     button.setAttribute('aria-expanded', open);
   });
   box.append(button);
+  foldSize.observe(box.firstElementChild);
 }
 
 // Every table: search, sort and download.
@@ -251,7 +276,7 @@ mark();
 // Country map. The colour scale is logarithmic, so that one very busy country does not
 // make all the others look the same.
 const TOP = 85, SPAN = 145;
-const RAMP = [[0, 28, 88, 128], [.5, 50, 130, 184], [.8, 187, 225, 250], [1, 255, 255, 255]];
+const RAMP = [[0, 16, 62, 134], [.5, 0, 98, 199], [.8, 146, 196, 247], [1, 255, 255, 255]];
 const canvas = $('map'), g = canvas.getContext('2d'), measure = $('measure'), tip = $('tip');
 const at = (lat, lon) => [(lon + 180) / 360 * W, (TOP - lat) / SPAN * H];
 let W = 0, H = 0, paths = {}, dots = [], picked = '';
@@ -270,10 +295,10 @@ function draw() {
   const key = +measure.value, top = Math.max(1, ...Object.values(M.countries).map(c => c[key]));
   const fill = code => {
     const c = M.countries[code];
-    return c ? color(top > 1 ? Math.log(c[key]) / Math.log(top) : 1) : '#2b3b45';
+    return c ? color(top > 1 ? Math.log(c[key]) / Math.log(top) : 1) : '#2a3052';
   };
   $('most').textContent = top.toLocaleString('en');
-  g.strokeStyle = '#1B262C'; g.lineWidth = .6;
+  g.strokeStyle = '#090e2e'; g.lineWidth = .6;
   paths = {};
   for (const [code, rings] of Object.entries(M.shapes)) {
     const path = paths[code] = new Path2D();
@@ -290,7 +315,7 @@ function draw() {
     g.beginPath(); g.arc(x, y, W < 600 ? 2.5 : 4, 0, 7); g.fill(); g.stroke();
   }
   if (!picked) return;
-  g.strokeStyle = '#FF9F45'; g.lineWidth = 2;
+  g.strokeStyle = '#f09c08'; g.lineWidth = 2;
   if (paths[picked]) g.stroke(paths[picked]);
   else {
     const [, x, y] = dots.find(p => p[0] === picked);

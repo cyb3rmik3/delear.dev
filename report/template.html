@@ -3,9 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{script_hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{theme_hash}}' 'sha256-{{script_hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Delear: 30 days of attacks on an SSH honeypot</title>
+<script>{{theme}}</script>
 <style>{{style}}</style>
 </head>
 <body>
@@ -27,6 +28,7 @@
 <li><a href="#method">Method</a></li>
 <li><a href="#setup">Setup notes</a></li>
 </ul>
+<button type="button" id="theme" class="script-only"></button>
 </nav>
 <main id="main">
 <h1>30 days of attacks on my SSH honeypot</h1>
