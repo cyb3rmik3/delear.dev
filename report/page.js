@@ -17,7 +17,14 @@ const make = (tag, props = {}, ...children) => {
 const plural = (n, one, many) => n.toLocaleString('en') + ' ' + (n === 1 ? one : many);
 for (const el of document.querySelectorAll('[data-code]')) el.title = country(el.dataset.code);
 
-// Long cells: three lines and a button for the rest.
+// Long cells: three lines, and a button when there is more to show at this width.
+const foldSize = new ResizeObserver(entries => {
+  for (const {target: text} of entries) {
+    if (!text.parentElement.classList.contains('open')) {
+      text.parentElement.lastElementChild.hidden = text.scrollHeight <= text.clientHeight + 1;
+    }
+  }
+});
 for (const box of document.querySelectorAll('.fold')) {
   const button = make('button', {type: 'button', textContent: 'Show all', 'aria-expanded': 'false'});
   button.addEventListener('click', () => {
@@ -26,6 +33,7 @@ for (const box of document.querySelectorAll('.fold')) {
     button.setAttribute('aria-expanded', open);
   });
   box.append(button);
+  foldSize.observe(box.firstElementChild);
 }
 
 // Every table: search, sort and download.
