@@ -157,3 +157,17 @@ def test_about_page_is_built_and_linked(result):
     assert (page.HERE.parent / "docs" / "about.html").read_text() == about, "rebuild docs/about.html"
     assert "{{" not in about and check.problems(about, about, result, True) == []
     assert 'href="about.html"' in verdict(result)[0] and 'href="./"' in about
+
+
+def test_visits_are_counted_only_when_set(result):
+    off, _ = verdict(result)
+    assert "goatcounter" not in off and "connect-src" not in off and "sendBeacon" not in off
+    on, found = verdict(result, stats="example")
+    about = page.render_about({**CONFIG, "stats": "example"})
+    assert found == [] and 'id="visitors"' in on
+    for html in (on, about):
+        assert "connect-src https://example.goatcounter.com/count; base-uri" in html
+        assert "sendBeacon(`https://example.goatcounter.com/count?${visit}`)" in html
+        assert 'location.hostname === "delear.dev"' in html and "{{" not in html
+    with pytest.raises(ValueError):
+        verdict(result, stats="evil.example/x")

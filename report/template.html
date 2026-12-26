@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{theme_hash}}' 'sha256-{{script_hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{theme_hash}}' 'sha256-{{script_hash}}'; img-src data:; {{stats_csp}}base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>Delear: 30 days of attacks on an SSH honeypot</title>
 <script>{{theme}}</script>
@@ -82,7 +82,7 @@
 <li>{{masking}} Commands, common passwords and forwarding destinations are published as they were received, except that e-mail addresses are removed.</li>
 <li>To ask about your data, or to have an address removed: {{contact}}.</li>
 </ul>
-<h2 id="method">Method and limits</h2>
+{{stats_note}}<h2 id="method">Method and limits</h2>
 <ul>
 <li>Source: Cowrie JSON events, counted by a script. A session is grouped by the most serious thing it did.</li>
 <li>Cowrie imitates a shell, so follow-on behaviour may differ on a real host.</li>

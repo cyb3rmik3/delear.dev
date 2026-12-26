@@ -354,12 +354,12 @@ def render(r, places, config, findings=None, geo_date=""):
                             "days": day_data(v), "groups": GROUPS, "behaviours": behaviour_data(v),
                             "end": str(r.last_day)}, separators=(",", ":")).replace("<", "\\u003c"),
     }
-    return fill("template.html", values, "switch.js", "page.js")
+    return fill("template.html", values, config, "switch.js", "page.js")
 
 
 def render_about(config):
     """The About page. It holds no log data, so it only changes when its source does."""
-    return fill("about.html", {"contact": contact(config)}, "switch.js")
+    return fill("about.html", {"contact": contact(config)}, config, "switch.js")
 
 
 def contact(config):
@@ -367,9 +367,36 @@ def contact(config):
     return f'<a href="mailto:{address}">{address}</a>' if address else "<b>[contact address to be added]</b>"
 
 
-def fill(template, values, *scripts):
+def stats_url(config):
+    """Where visits are counted, or "" when counting is off."""
+    code = config.get("stats", "")
+    if code and not re.fullmatch(r"[a-z0-9][a-z0-9-]*", code):
+        raise ValueError('"stats" in config.json must be a GoatCounter code, such as "example".')
+    return f"https://{code}.goatcounter.com/count" if code else ""
+
+
+def stats_note(config):
+    if not stats_url(config):
+        return ""
+    return ('<h3 id="visitors">Visitors to this site</h3>\n'
+            '<p>Visits are counted with <a href="https://www.goatcounter.com/privacy" rel="noopener noreferrer" '
+            'target="_blank">GoatCounter</a>, to see how much the site is read. No cookies are used and nothing is '
+            'stored in your browser for this. Your browser sends the page you opened and the site that linked to it. '
+            'Like any web request, this also reveals your IP address and browser type. GoatCounter uses them to work '
+            'out your country, browser and system and to recognise repeat visits for up to 8 hours, and says it does '
+            'not store the IP address. It keeps totals, on servers in Finland and Germany. The legal basis is '
+            'legitimate interest in knowing how the site is used (Article 6(1)(f) of the GDPR). To opt out, turn on '
+            'Global Privacy Control in your browser, and the visit is not counted.</p>\n')
+
+
+def fill(template, values, config, *scripts):
     """Put the values, the shared style and the scripts into a template."""
-    values = {**values, "script": "".join((HERE / name).read_text() for name in scripts),
+    script, url = "".join((HERE / name).read_text() for name in scripts), stats_url(config)
+    if url:
+        script += ((HERE / "visit.js").read_text().replace("SITE", json.dumps(config["site"]), 1)
+                   .replace("${STATS_URL}", url))
+    values = {**values, "script": script, "stats_note": stats_note(config),
+              "stats_csp": f"connect-src {url}; " if url else "",
               "theme": (HERE / "theme.js").read_text(), "style": (HERE / "page.css").read_text()}
     for name in ("script", "theme"):
         values[name + "_hash"] = base64.b64encode(hashlib.sha256(values[name].encode()).digest()).decode()
