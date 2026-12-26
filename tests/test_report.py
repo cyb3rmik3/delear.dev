@@ -157,3 +157,8 @@ def test_about_page_is_built_and_linked(result):
     assert (page.HERE.parent / "docs" / "about.html").read_text() == about, "rebuild docs/about.html"
     assert "{{" not in about and check.problems(about, about, result, True) == []
     assert 'href="about.html"' in verdict(result)[0] and 'href="./"' in about
+
+
+def test_written_findings_say_who_wrote_them(result):
+    note = "Written by Claude"
+    assert note in verdict(result, [("Finding.", "Text.")])[0] and note not in verdict(result)[0]

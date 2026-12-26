@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'sha256-{{theme_hash}}' 'sha256-{{script_hash}}'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
+<meta name="description" content="Where the attacks on one exposed server come from, which passwords they try and what they type. Updated daily.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Delear">
+<meta property="og:url" content="https://{{site}}/">
+<meta property="og:title" content="30 days of attacks on an SSH honeypot">
+<meta property="og:description" content="Where the attacks on one exposed server come from, which passwords they try and what they type. Updated daily.">
 <title>Delear: 30 days of attacks on an SSH honeypot</title>
 <script>{{theme}}</script>
 <style>{{style}}</style>
@@ -37,7 +43,7 @@
 <div class="kpis">{{kpis}}</div>
 <h2 id="findings">Key findings</h2>
 <ul>{{findings}}</ul>
-<h2 id="origins">Where the connections come from</h2>
+{{findings_note}}<h2 id="origins">Where the connections come from</h2>
 <p class="note">{{map_note}} This is where each address is registered, not where the attacker sits: rented servers, VPNs, Tor exits and compromised machines all skew it.</p>
 <div class="map">
 <div class="stage"><canvas id="map" role="img" aria-label="World map with each country coloured by how many connections come from it. Countries are listed in the table below."></canvas><div id="tip" hidden></div></div>
@@ -77,10 +83,13 @@
 <div class="panel">{{sources}}</div>
 <h2 id="privacy">Data and privacy</h2>
 <ul>
-<li>This is a private research project. The honeypot records connections made to it: source address, time, login attempts and commands. The purpose is to study and share how attacks on exposed servers work.</li>
-<li>Logs are deleted after 30 days, although GitHub can keep deleted data in its own systems for longer. They are stored on the honeypot server and in a private GitHub repository. The contents of forwarded traffic are removed before the logs leave the server.</li>
-<li>{{masking}} Commands, common passwords and forwarding destinations are published as they were received, except that e-mail addresses are removed.</li>
-<li>To ask about your data, or to have an address removed: {{contact}}.</li>
+<li><b>Who is responsible.</b> Delear is a private research project run by one person, who is the controller of the data. Contact: {{contact}}.</li>
+<li><b>What is recorded.</b> Connections made to the honeypot: source address, time, login attempts, commands and files left behind.</li>
+<li><b>Why, and on what basis.</b> To study and share how attacks on exposed servers work. The legal basis is legitimate interest in network and information security (Article 6(1)(f) of the GDPR).</li>
+<li><b>How long, and where.</b> Logs are deleted after 30 days, although GitHub can keep deleted data in its own systems for longer. They are stored on the honeypot server and in a private GitHub repository. The contents of forwarded traffic are removed before the logs leave the server.</li>
+<li><b>Who else handles it.</b> GitHub stores the logs and hosts this page. Claude, an AI model by Anthropic, processes the logs to build the report. GitHub and Anthropic are US companies.</li>
+<li><b>What is published.</b> {{masking}} Commands, common passwords and forwarding destinations are published as they were received, except that e-mail addresses are removed.</li>
+<li><b>Your rights.</b> You can ask for a copy of data about you, have it corrected or deleted, or object to its use, by writing to the contact above. Include the address and the approximate time, because that is all that identifies a connection. You can also complain to your data protection authority.</li>
 </ul>
 <h2 id="method">Method and limits</h2>
 <ul>
@@ -89,9 +98,12 @@
 <li>Locations are approximate. <a href="https://db-ip.com" rel="noopener noreferrer" target="_blank">IP Geolocation by DB-IP</a>{{geo}}. Map outlines: Natural Earth.</li>
 <li>Background: <a href="https://securelist.com/outlaw-botnet/116444/" rel="noopener noreferrer" target="_blank">Kaspersky Securelist on Outlaw</a> and <a href="https://isc.sans.edu/diary/32986" rel="noopener noreferrer" target="_blank">SANS ISC on the mdrfckr key</a>.</li>
 </ul>
-<!-- AUTHOR: write the setup notes here, in report/template.html, and remove the placeholder line. -->
 <h2 id="setup">Honeypot setup notes</h2>
-<p class="placeholder">Placeholder: notes on isolation and outbound controls will be added here.</p>
+<ul>
+<li><b>Isolation.</b> Cowrie runs in a container on a server used only for this project. The shell that attackers see is simulated, so their commands do not run on a real system.</li>
+<li><b>Outbound control.</b> The container can answer connections but cannot start new ones, so attackers cannot use it to reach other systems. The cost is that files behind download links are not collected, only files that attackers upload directly.</li>
+<li><b>Log transfer.</b> Once a day the server sends the finished day to private storage, with a key that works only there. A break-in on the server would not give access to this site.</li>
+</ul>
 </main>
 <script type="application/json" id="data">{{data}}</script>
 <script>{{script}}</script>
