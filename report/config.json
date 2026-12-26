@@ -3,5 +3,6 @@
   "window_days": 30,
   "mask_ips": true,
   "live": true,
-  "contact": "michalis@michalos.net"
+  "contact": "michalis@michalos.net",
+  "stats": ""
 }

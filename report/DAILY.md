@@ -40,6 +40,7 @@ on the VPS has probably failed (`journalctl -u delear-logs`).
 | `site` | The public site name. It may appear on the page even if the VPS has the same host name. |
 | `live` | Must be `true` before anything is written to `docs/`. |
 | `contact` | Shown on the page for privacy requests. Required before publishing. |
+| `stats` | The GoatCounter code that counts visits (`example` for example.goatcounter.com). Empty turns counting off and removes its privacy text. |
 | `window_days` | Days on the page. The VPS keeps 30. |
 
 ## Maintenance
