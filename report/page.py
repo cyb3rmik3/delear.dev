@@ -306,6 +306,8 @@ def render(r, places, config, findings=None, geo_date=""):
                             (len(r.ips), "source addresses", ""), (r.accepted, "accepted logins", ""),
                             (v.sum_commands, "commands typed", ""), (v.sum_forwards, "port-forward requests", "")]),
         "findings": "".join(f"<li><b>{escape(t)}</b> {escape(x)}</li>" for t, x in items),
+        "findings_note": ('<p class="note">Written by Claude, an AI model, from the numbers that a script counted.</p>\n'
+                          if findings else ""),
         "map_note": f"{n(located)} of {plural(len(r.ips), 'address', 'addresses')} located, "
                     f"in {plural(len(countries), 'country', 'countries')}.",
         "countries": table("countries", "Countries", ["Country", "Addresses", "Sessions"], country_rows, (1, 2)),
@@ -349,6 +351,7 @@ def render(r, places, config, findings=None, geo_date=""):
         "masking": ("Published addresses are shortened to their network."
                     if mask_ips else "Source addresses are published in full so that defenders can use them."),
         "contact": contact(config),
+        "site": config["site"],
         "geo": f" ({escape(geo_date)} edition)" if geo_date else "",
         "data": json.dumps({"shapes": json.loads((HERE / "countries.json").read_text()), "countries": map_data(v),
                             "days": day_data(v), "groups": GROUPS, "behaviours": behaviour_data(v),
@@ -359,7 +362,7 @@ def render(r, places, config, findings=None, geo_date=""):
 
 def render_about(config):
     """The About page. It holds no log data, so it only changes when its source does."""
-    return fill("about.html", {"contact": contact(config)}, "switch.js")
+    return fill("about.html", {"contact": contact(config), "site": config["site"]}, "switch.js")
 
 
 def contact(config):
