@@ -171,3 +171,8 @@ def test_visits_are_counted_only_when_set(result):
         assert 'location.hostname === "delear.dev"' in html and "{{" not in html
     with pytest.raises(ValueError):
         verdict(result, stats="evil.example/x")
+
+
+def test_written_findings_say_who_wrote_them(result):
+    note = "Written by Claude"
+    assert note in verdict(result, [("Finding.", "Text.")])[0] and note not in verdict(result)[0]
