@@ -159,6 +159,20 @@ def test_about_page_is_built_and_linked(result):
     assert 'href="about.html"' in verdict(result)[0] and 'href="./"' in about
 
 
+def test_visits_are_counted_only_when_set(result):
+    off, _ = verdict(result)
+    assert "goatcounter" not in off and "connect-src" not in off and "sendBeacon" not in off
+    on, found = verdict(result, stats="example")
+    about = page.render_about({**CONFIG, "stats": "example"})
+    assert found == [] and 'id="visitors"' in on
+    for html in (on, about):
+        assert "connect-src https://example.goatcounter.com/count; base-uri" in html
+        assert "sendBeacon(`https://example.goatcounter.com/count?${visit}`)" in html
+        assert 'location.hostname === "delear.dev"' in html and "{{" not in html
+    with pytest.raises(ValueError):
+        verdict(result, stats="evil.example/x")
+
+
 def test_written_findings_say_who_wrote_them(result):
     note = "Written by Claude"
     assert note in verdict(result, [("Finding.", "Text.")])[0] and note not in verdict(result)[0]
